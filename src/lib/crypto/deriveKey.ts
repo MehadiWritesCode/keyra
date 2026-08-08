@@ -29,9 +29,9 @@ export async function deriveMasterKey(
     pass: masterPassword,
     salt,
     type: argon2.ArgonType.Argon2id,
-    hashLen: 32, // 32 bytes = AES-256 key length
-    time: 3, // iterations
-    mem: 65536, // 64 MB — brute-force costly
+    hashLen: 32,
+    time: 3,
+    mem: 65536,
     parallelism: 1,
   });
 
@@ -42,8 +42,11 @@ export async function deriveMasterKey(
 }
 
 export async function importAesKey(rawKey: Uint8Array): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, [
-    "encrypt",
-    "decrypt",
-  ]);
+  return crypto.subtle.importKey(
+    "raw",
+    rawKey.buffer as ArrayBuffer,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"],
+  );
 }
