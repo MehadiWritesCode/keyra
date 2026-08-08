@@ -25,9 +25,22 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user = null;
+
+  try {
+    const {
+      data: { user: fetchedUser },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error) {
+      console.error("Auth error in middleware:", error.message);
+    } else {
+      user = fetchedUser;
+    }
+  } catch (err) {
+    console.error("Unexpected middleware auth error:", err);
+  }
 
   const isDashboardRoute = request.nextUrl.pathname.startsWith("/dashboard");
   const isAuthRoute =
