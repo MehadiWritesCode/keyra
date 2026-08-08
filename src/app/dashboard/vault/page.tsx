@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -13,6 +13,7 @@ import {
   FolderInput,
   X,
   ChevronDown,
+  Inbox,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
@@ -22,9 +23,6 @@ import { FolderBar, type FolderFilter } from "@/components/vault/FolderBar";
 import Link from "next/link";
 
 // Single source of truth for the mobile/desktop split.
-// Using JS instead of Tailwind's `sm:` prefix avoids both variants ever
-// rendering at once in environments where the CSS viewport width doesn't
-// match the visual frame size (device-frame previews, scaled iframes, etc.)
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true); // default to mobile-first
 
@@ -38,6 +36,9 @@ function useIsMobile(breakpointPx = 640) {
 
   return isMobile;
 }
+
+const LONG_PRESS_MS = 350;
+const MOVE_CANCEL_PX = 10;
 
 export default function VaultPage() {
   const {
@@ -72,6 +73,12 @@ export default function VaultPage() {
 
   // Collapsed-by-default on mobile; irrelevant on desktop (always expanded).
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  // Long-press-to-drag bookkeeping (mobile). Refs since it's transient,
+  // per-gesture state that shouldn't trigger re-renders.
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const pressStartRef = useRef({ x: 0, y: 0 });
 
   const toggleExpanded = (id: string) => {
     setExpandedIds((prev) => {
@@ -135,6 +142,7 @@ export default function VaultPage() {
     setSearchQuery("");
   };
 
+  // ---- Desktop: grip-handle drag (unchanged) ----
   const handleDragStart = (e: React.PointerEvent, item: VaultItem) => {
     e.preventDefault();
     e.stopPropagation();
@@ -167,6 +175,105 @@ export default function VaultPage() {
     setDraggingItem(null);
     setDropTargetId(null);
   };
+
+  // ---- Mobile: long-press anywhere on the card header to drag ----
+  // Short press/tap = expand/collapse. Hold ~350ms without much movement
+  // = starts a drag, revealing a folder-target overlay to drop onto.
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleHeaderPointerDown = (e: React.PointerEvent, item: VaultItem) => {
+    if (!isMobile) return;
+    longPressTriggeredRef.current = false;
+    pressStartRef.current = { x: e.clientX, y: e.clientY };
+    const pointerId = e.pointerId;
+    const el = e.currentTarget as HTMLElement;
+
+    clearLongPressTimer();
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      try {
+        el.setPointerCapture(pointerId);
+      } catch {
+        // ignore — capture is a nice-to-have, not required
+      }
+      if (navigator.vibrate) navigator.vibrate(15);
+      setDraggingItem(item);
+      setDragPos({ x: pressStartRef.current.x, y: pressStartRef.current.y });
+    }, LONG_PRESS_MS);
+  };
+
+  const handleHeaderPointerMove = (e: React.PointerEvent) => {
+    if (!isMobile) return;
+
+    if (!longPressTriggeredRef.current) {
+      const dx = e.clientX - pressStartRef.current.x;
+      const dy = e.clientY - pressStartRef.current.y;
+      if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
+        // Moved before the hold registered — treat as a scroll, not a drag.
+        clearLongPressTimer();
+      }
+      return;
+    }
+
+    setDragPos({ x: e.clientX, y: e.clientY });
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const target = el?.closest("[data-folder-id]") as HTMLElement | null;
+    setDropTargetId((target?.dataset.folderId as FolderFilter) ?? null);
+  };
+
+  const handleHeaderPointerUp = async (item: VaultItem) => {
+    if (!isMobile) return;
+    clearLongPressTimer();
+
+    if (!longPressTriggeredRef.current) {
+      // Plain tap — expand/collapse.
+      toggleExpanded(item.id);
+      return;
+    }
+
+    longPressTriggeredRef.current = false;
+
+    if (dropTargetId && dropTargetId !== "all") {
+      const newFolderId =
+        dropTargetId === "uncategorized" ? null : dropTargetId;
+      if (newFolderId !== item.folderId) {
+        try {
+          await moveItemToFolder(item.id, newFolderId);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    }
+    setDraggingItem(null);
+    setDropTargetId(null);
+  };
+
+  const handleHeaderPointerCancel = () => {
+    if (!isMobile) return;
+    clearLongPressTimer();
+    longPressTriggeredRef.current = false;
+    setDraggingItem(null);
+    setDropTargetId(null);
+  };
+
+  const mobileFolderChipClass = (id: FolderFilter) =>
+    [
+      "flex flex-col items-center gap-1 shrink-0 w-16 transition-transform",
+      dropTargetId === id ? "scale-110" : "",
+    ].join(" ");
+
+  const mobileFolderCircleClass = (id: FolderFilter) =>
+    [
+      "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-colors",
+      dropTargetId === id
+        ? "bg-blue-600 border-blue-600 text-white"
+        : "bg-slate-100 dark:bg-slate-800 border-transparent text-slate-500 dark:text-slate-400",
+    ].join(" ");
 
   return (
     <DashboardLayout onLogout={() => console.log("logout")}>
@@ -310,12 +417,15 @@ export default function VaultPage() {
                   ].join(" ")}
                 >
                   <div className="sm:p-6 space-y-3 sm:space-y-4">
-                    {/* Header — tappable to expand/collapse on mobile */}
-                    <button
-                      type="button"
-                      onClick={() => isMobile && toggleExpanded(item.id)}
+                    {/* Header — tap to expand/collapse, long-press to drag on mobile */}
+                    <div
+                      onPointerDown={(e) => handleHeaderPointerDown(e, item)}
+                      onPointerMove={handleHeaderPointerMove}
+                      onPointerUp={() => handleHeaderPointerUp(item)}
+                      onPointerCancel={handleHeaderPointerCancel}
+                      style={isMobile ? { touchAction: "pan-y" } : undefined}
                       className={[
-                        "w-full flex items-start justify-between gap-2 text-left",
+                        "w-full flex items-start justify-between gap-2 select-none",
                         isMobile ? "cursor-pointer" : "cursor-default",
                       ].join(" ")}
                     >
@@ -357,6 +467,7 @@ export default function VaultPage() {
                         <span
                           role="button"
                           tabIndex={0}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleFavorite(item.id, !item.favorite);
@@ -386,7 +497,7 @@ export default function VaultPage() {
                           />
                         )}
                       </div>
-                    </button>
+                    </div>
 
                     {isExpanded && (
                       <>
@@ -518,6 +629,45 @@ export default function VaultPage() {
           </div>
         )}
       </div>
+
+      {/* Mobile: folder-target popup shown while long-press-dragging */}
+      {isMobile && draggingItem && (
+        <div className="fixed inset-x-0 bottom-0 z-[65] pb-[max(env(safe-area-inset-bottom),1rem)] pt-4 bg-gradient-to-t from-white dark:from-slate-900 from-60% to-transparent">
+          <p className="text-center text-xs font-medium text-slate-400 mb-2">
+            Drop on a folder
+          </p>
+          <div className="flex items-start gap-3 overflow-x-auto px-4 pb-1">
+            <div
+              data-folder-id="uncategorized"
+              className={mobileFolderChipClass("uncategorized")}
+            >
+              <div className={mobileFolderCircleClass("uncategorized")}>
+                <Inbox className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate w-full text-center">
+                Unfiled
+              </span>
+            </div>
+
+            {folders.map((f) => (
+              <div
+                key={f.id}
+                data-folder-id={f.id}
+                className={mobileFolderChipClass(f.id)}
+              >
+                <div className={mobileFolderCircleClass(f.id)}>
+                  <span className="text-sm font-semibold">
+                    {f.name.slice(0, 1).toUpperCase()}
+                  </span>
+                </div>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate w-full text-center">
+                  {f.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Floating drag ghost */}
       {draggingItem && (
