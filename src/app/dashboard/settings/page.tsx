@@ -21,11 +21,8 @@ import {
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { useVault } from "@/hooks/useVault";
+import { useProfile } from "@/hooks/useProfile";
 
-// ---------------------------------------------------------------------------
-// JS-based breakpoint check (same approach used across the app so mobile vs
-// desktop never both render at once regardless of the CSS viewport quirks).
-// ---------------------------------------------------------------------------
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true);
   useEffect(() => {
@@ -37,22 +34,6 @@ function useIsMobile(breakpointPx = 640) {
   }, [breakpointPx]);
   return isMobile;
 }
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-interface GoogleAccountInfo {
-  name: string;
-  email: string;
-  avatarUrl?: string;
-}
-
-// TODO: replace with real user data (e.g. from Supabase session / useAuth hook)
-const MOCK_ACCOUNT: GoogleAccountInfo = {
-  name: "Mehadi Hasan",
-  email: "mehadi@example.com",
-  avatarUrl: undefined,
-};
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -94,7 +75,15 @@ function SettingsRow({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+      className={[
+        "w-full flex items-center gap-3 px-4 py-3.5 text-left transition-all duration-100",
+        "hover:bg-slate-50 dark:hover:bg-slate-800/50",
+        // Mobile has no hover state, so tap feedback relies on :active.
+        // touch-manipulation removes the browser's default tap-delay/ghost-click.
+        "active:bg-slate-100 dark:active:bg-slate-800 active:scale-[0.99]",
+        "touch-manipulation select-none",
+        "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:active:bg-transparent disabled:active:scale-100",
+      ].join(" ")}
     >
       <div
         className={[
@@ -167,7 +156,7 @@ function ModalShell({
           {closable && (
             <button
               onClick={onClose}
-              className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 transition-transform"
             >
               <X className="w-4 h-4" />
             </button>
@@ -204,7 +193,7 @@ function PasswordField({
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
       >
         {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
@@ -285,7 +274,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       <div className="mt-5 flex gap-2">
         <button
           onClick={onClose}
-          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
+          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800 active:scale-[0.98] transition-all touch-manipulation"
         >
           Cancel
         </button>
@@ -382,14 +371,14 @@ function DangerConfirmModal({
       <div className="mt-5 flex gap-2">
         <button
           onClick={onClose}
-          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
+          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800 active:scale-[0.98] transition-all touch-manipulation"
         >
           Cancel
         </button>
         <button
           onClick={handleConfirm}
           disabled={!canSubmit || saving}
-          className="flex-1 rounded-lg bg-red-600 hover:bg-red-700 py-2.5 text-sm font-medium text-white disabled:opacity-50 inline-flex items-center justify-center gap-2"
+          className="flex-1 rounded-lg bg-red-600 hover:bg-red-700 active:bg-red-800 active:scale-[0.98] transition-all touch-manipulation py-2.5 text-sm font-medium text-white disabled:opacity-50 disabled:active:scale-100 inline-flex items-center justify-center gap-2"
         >
           {saving && <Loader2 className="w-4 h-4 animate-spin" />}
           {confirmLabel}
@@ -409,6 +398,10 @@ export default function SettingsPage() {
 
   // Real vault data — decrypted items/folders come straight out of this hook.
   const { items, folders, loading: vaultLoading } = useVault();
+
+  const { email, name, avatarUrl, loading: profileLoading } = useProfile();
+  const displayName = name || email?.split("@")[0] || "User";
+  const displayEmail = email || "";
 
   const [modal, setModal] = useState<
     "changePassword" | "clearVault" | "deleteAccount" | null
@@ -501,15 +494,28 @@ export default function SettingsPage() {
             <SectionLabel>Account</SectionLabel>
             <SettingsGroup>
               <div className="flex items-center gap-3 px-4 py-3.5">
-                <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-sm font-semibold text-blue-700 dark:text-blue-300 shrink-0">
-                  {MOCK_ACCOUNT.name.charAt(0)}
+                <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-sm font-semibold text-blue-700 dark:text-blue-300 shrink-0 overflow-hidden">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarUrl}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    displayName.charAt(0).toUpperCase()
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                    {MOCK_ACCOUNT.name}
+                    {profileLoading ? "Loading…" : displayName}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {MOCK_ACCOUNT.email} · Signed in with Google
+                    {profileLoading
+                      ? "Loading…"
+                      : displayEmail
+                        ? `${displayEmail} · Signed in with Google`
+                        : "Signed in with Google"}
                   </p>
                 </div>
               </div>
