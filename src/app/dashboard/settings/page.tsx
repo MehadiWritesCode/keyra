@@ -1,0 +1,599 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  KeyRound,
+  Download,
+  Upload,
+  Trash2,
+  ShieldAlert,
+  FileText,
+  ScrollText,
+  MessageCircleQuestion,
+  ChevronRight,
+  X,
+  Eye,
+  EyeOff,
+  Loader2,
+  CheckCircle2,
+} from "lucide-react";
+import { DashboardLayout } from "@/components/layouts/DashboardLayout";
+import { Button } from "@/components/ui/Button";
+
+// ---------------------------------------------------------------------------
+// JS-based breakpoint check (same approach used across the app so mobile vs
+// desktop never both render at once regardless of the CSS viewport quirks).
+// ---------------------------------------------------------------------------
+function useIsMobile(breakpointPx = 640) {
+  const [isMobile, setIsMobile] = useState(true);
+  useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
+    const update = () => setIsMobile(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, [breakpointPx]);
+  return isMobile;
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+interface GoogleAccountInfo {
+  name: string;
+  email: string;
+  avatarUrl?: string;
+}
+
+// TODO: replace with real user data (e.g. from Supabase session / useAuth hook)
+const MOCK_ACCOUNT: GoogleAccountInfo = {
+  name: "Mehadi Hasan",
+  email: "mehadi@example.com",
+  avatarUrl: undefined,
+};
+
+// ---------------------------------------------------------------------------
+// Small building blocks
+// ---------------------------------------------------------------------------
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="px-4 sm:px-1 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">
+      {children}
+    </h2>
+  );
+}
+
+function SettingsGroup({ children }: { children: ReactNode }) {
+  return (
+    <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y sm:border sm:rounded-xl border-slate-100 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900/40">
+      {children}
+    </div>
+  );
+}
+
+function SettingsRow({
+  icon: Icon,
+  label,
+  description,
+  onClick,
+  danger = false,
+  trailing,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  description?: string;
+  onClick?: () => void;
+  danger?: boolean;
+  trailing?: ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+    >
+      <div
+        className={[
+          "w-9 h-9 rounded-full flex items-center justify-center shrink-0",
+          danger
+            ? "bg-red-50 dark:bg-red-950/40"
+            : "bg-slate-100 dark:bg-slate-800",
+        ].join(" ")}
+      >
+        <Icon
+          className={[
+            "w-[18px] h-[18px]",
+            danger
+              ? "text-red-600 dark:text-red-400"
+              : "text-slate-600 dark:text-slate-300",
+          ].join(" ")}
+        />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p
+          className={[
+            "text-sm font-medium truncate",
+            danger
+              ? "text-red-600 dark:text-red-400"
+              : "text-slate-900 dark:text-white",
+          ].join(" ")}
+        >
+          {label}
+        </p>
+        {description && (
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {description}
+          </p>
+        )}
+      </div>
+      {trailing ?? (
+        <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+      )}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Modal shell (matches the style already used in FolderBar's modals)
+// ---------------------------------------------------------------------------
+function ModalShell({
+  title,
+  onClose,
+  children,
+  closable = true,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  closable?: boolean;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+      onClick={() => closable && onClose()}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            {title}
+          </h2>
+          {closable && (
+            <button
+              onClick={onClose}
+              className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function PasswordField({
+  value,
+  onChange,
+  placeholder,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  autoFocus?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={visible ? "text" : "password"}
+        value={value}
+        autoFocus={autoFocus}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full px-3.5 py-2.5 pr-10 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+      >
+        {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Change master password modal
+// ---------------------------------------------------------------------------
+function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const canSubmit = current.length > 0 && next.length >= 8 && next === confirm;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // TODO: wire to real master-password-change flow.
+      // await changeMasterPassword(current, next);
+      await new Promise((r) => setTimeout(r, 700));
+      setDone(true);
+      setTimeout(onClose, 900);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <ModalShell title="Master password" onClose={onClose} closable={false}>
+        <div className="flex flex-col items-center text-center py-4">
+          <CheckCircle2 className="w-10 h-10 text-green-500 mb-3" />
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Master password updated.
+          </p>
+        </div>
+      </ModalShell>
+    );
+  }
+
+  return (
+    <ModalShell title="Change master password" onClose={onClose}>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+        Your master password never leaves your device. If you forget it, vault
+        data can&apos;t be recovered.
+      </p>
+      <div className="space-y-3">
+        <PasswordField
+          value={current}
+          onChange={setCurrent}
+          placeholder="Current master password"
+          autoFocus
+        />
+        <PasswordField
+          value={next}
+          onChange={setNext}
+          placeholder="New master password (min 8 characters)"
+        />
+        <PasswordField
+          value={confirm}
+          onChange={setConfirm}
+          placeholder="Confirm new master password"
+        />
+      </div>
+      {error && (
+        <p className="text-xs text-red-600 dark:text-red-400 mt-3">{error}</p>
+      )}
+      <div className="mt-5 flex gap-2">
+        <button
+          onClick={onClose}
+          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
+          Cancel
+        </button>
+        <Button
+          onClick={handleSubmit}
+          disabled={!canSubmit || saving}
+          isLoading={saving}
+          className="flex-1"
+        >
+          Update
+        </Button>
+      </div>
+    </ModalShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reusable password-confirmed danger action modal
+// (used for both "Clear vault data" and "Delete account")
+// ---------------------------------------------------------------------------
+function DangerConfirmModal({
+  title,
+  description,
+  confirmLabel,
+  requireTypedPhrase,
+  onClose,
+  onConfirm,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  requireTypedPhrase?: string; // e.g. "DELETE"
+  onClose: () => void;
+  onConfirm: (password: string) => Promise<void>;
+}) {
+  const [password, setPassword] = useState("");
+  const [typedPhrase, setTypedPhrase] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const phraseOk = requireTypedPhrase
+    ? typedPhrase === requireTypedPhrase
+    : true;
+  const canSubmit = password.length > 0 && phraseOk;
+
+  const handleConfirm = async () => {
+    if (!canSubmit) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onConfirm(password);
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Couldn't verify password. Try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ModalShell title={title} onClose={onClose}>
+      <div className="flex items-start gap-2.5 rounded-lg bg-red-50 dark:bg-red-950/30 px-3.5 py-3 mb-4">
+        <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
+        <p className="text-xs text-red-700 dark:text-red-300 leading-relaxed">
+          {description}
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        <PasswordField
+          value={password}
+          onChange={setPassword}
+          placeholder="Enter your master password"
+          autoFocus
+        />
+        {requireTypedPhrase && (
+          <input
+            value={typedPhrase}
+            onChange={(e) => setTypedPhrase(e.target.value)}
+            placeholder={`Type "${requireTypedPhrase}" to confirm`}
+            className="w-full px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/30"
+          />
+        )}
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-600 dark:text-red-400 mt-3">{error}</p>
+      )}
+
+      <div className="mt-5 flex gap-2">
+        <button
+          onClick={onClose}
+          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleConfirm}
+          disabled={!canSubmit || saving}
+          className="flex-1 rounded-lg bg-red-600 hover:bg-red-700 py-2.5 text-sm font-medium text-white disabled:opacity-50 inline-flex items-center justify-center gap-2"
+        >
+          {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+          {confirmLabel}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main Settings Page
+// ---------------------------------------------------------------------------
+export default function SettingsPage() {
+  const isMobile = useIsMobile();
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const [modal, setModal] = useState<
+    "changePassword" | "clearVault" | "deleteAccount" | null
+  >(null);
+  const [exporting, setExporting] = useState(false);
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      // TODO: wire to real export flow (likely needs master password
+      // confirmation too — swap this for a DangerConfirmModal-style flow
+      // if you want that extra step).
+      // const data = await exportVault();
+      await new Promise((r) => setTimeout(r, 600));
+      // trigger a download here once real data is available
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImportClick = () => importInputRef.current?.click();
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFileName(file.name);
+    // TODO: parse file (CSV/JSON from Chrome, Bitwarden, LastPass, etc.)
+    // and call importPasswords(parsedItems)
+    e.target.value = "";
+  };
+
+  const handleClearVault = async (_password: string) => {
+    // TODO: verify password, then wipe vault items
+    // await clearVaultData(_password);
+    await new Promise((r) => setTimeout(r, 600));
+  };
+
+  const handleDeleteAccount = async (_password: string) => {
+    // TODO: verify password, then delete account + all data
+    // await deleteAccount(_password);
+    await new Promise((r) => setTimeout(r, 600));
+  };
+
+  return (
+    <DashboardLayout onLogout={() => console.log("logout")}>
+      <div className="space-y-6 mt-5 md:mt-0 pb-10">
+        {/* Header */}
+        <div className="px-4 sm:px-0">
+          <h1 className="text-xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+            Settings
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
+            Manage your account, vault, and preferences
+          </p>
+        </div>
+
+        <div className="max-w-lg space-y-6">
+          {/* Account */}
+          <div>
+            <SectionLabel>Account</SectionLabel>
+            <SettingsGroup>
+              <div className="flex items-center gap-3 px-4 py-3.5">
+                <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-sm font-semibold text-blue-700 dark:text-blue-300 shrink-0">
+                  {MOCK_ACCOUNT.name.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                    {MOCK_ACCOUNT.name}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {MOCK_ACCOUNT.email} · Signed in with Google
+                  </p>
+                </div>
+              </div>
+              <SettingsRow
+                icon={KeyRound}
+                label="Change master password"
+                description="Update the password that unlocks your vault"
+                onClick={() => setModal("changePassword")}
+              />
+            </SettingsGroup>
+          </div>
+
+          {/* Vault */}
+          <div>
+            <SectionLabel>Vault</SectionLabel>
+            <SettingsGroup>
+              <SettingsRow
+                icon={Download}
+                label="Export vault"
+                description="Download an encrypted backup of your data"
+                onClick={handleExport}
+                trailing={
+                  exporting ? (
+                    <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+                  ) : undefined
+                }
+              />
+              <SettingsRow
+                icon={Upload}
+                label="Import passwords"
+                description={
+                  importFileName
+                    ? `Selected: ${importFileName}`
+                    : "From Chrome, Bitwarden, LastPass, or CSV"
+                }
+                onClick={handleImportClick}
+              />
+              <SettingsRow
+                icon={Trash2}
+                label="Trash"
+                description="Recover recently deleted items"
+                onClick={() => console.log("navigate to trash")}
+              />
+            </SettingsGroup>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".csv,.json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+          </div>
+
+          {/* Support & Legal */}
+          <div>
+            <SectionLabel>Support &amp; Legal</SectionLabel>
+            <SettingsGroup>
+              <SettingsRow
+                icon={MessageCircleQuestion}
+                label="Contact support"
+                onClick={() => window.open("mailto:support@keyra.app")}
+              />
+              <SettingsRow
+                icon={FileText}
+                label="Privacy policy"
+                onClick={() => window.open("/privacy", "_blank")}
+              />
+              <SettingsRow
+                icon={ScrollText}
+                label="Terms of service"
+                onClick={() => window.open("/terms", "_blank")}
+              />
+            </SettingsGroup>
+          </div>
+
+          {/* Danger Zone */}
+          <div>
+            <SectionLabel>Danger zone</SectionLabel>
+            <SettingsGroup>
+              <SettingsRow
+                icon={Trash2}
+                label="Clear vault data"
+                description="Permanently delete all stored passwords"
+                danger
+                onClick={() => setModal("clearVault")}
+              />
+              <SettingsRow
+                icon={ShieldAlert}
+                label="Delete account"
+                description="Permanently delete your account and all data"
+                danger
+                onClick={() => setModal("deleteAccount")}
+              />
+            </SettingsGroup>
+          </div>
+        </div>
+      </div>
+
+      {modal === "changePassword" && (
+        <ChangePasswordModal onClose={() => setModal(null)} />
+      )}
+
+      {modal === "clearVault" && (
+        <DangerConfirmModal
+          title="Clear vault data"
+          description="This permanently deletes every password and folder in your vault. This cannot be undone."
+          confirmLabel="Clear vault"
+          onClose={() => setModal(null)}
+          onConfirm={handleClearVault}
+        />
+      )}
+
+      {modal === "deleteAccount" && (
+        <DangerConfirmModal
+          title="Delete account"
+          description="This permanently deletes your account, vault, and all associated data. This cannot be undone."
+          confirmLabel="Delete account"
+          requireTypedPhrase="DELETE"
+          onClose={() => setModal(null)}
+          onConfirm={handleDeleteAccount}
+        />
+      )}
+    </DashboardLayout>
+  );
+}

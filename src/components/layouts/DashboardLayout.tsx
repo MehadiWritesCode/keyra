@@ -19,11 +19,7 @@ export function DashboardLayout({
 }: Props) {
   return (
     <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950">
-      <Header
-        onLogout={onLogout}
-        searchValue={searchValue}
-        onSearchChange={onSearchChange}
-      />
+      <Header onLogout={onLogout} />
       <main className="flex-1 w-full container-lg sm:pt-8">{children}</main>
       <Footer />
     </div>
