@@ -16,9 +16,7 @@ export async function decryptData<T = unknown>(
     const decoded = new TextDecoder().decode(plainBuffer);
     return JSON.parse(decoded) as T;
   } catch (err) {
-    throw new Error(
-      "Decryption failed — ভুল মাস্টার পাসওয়ার্ড অথবা corrupted data",
-    );
+    throw new Error("Decryption failed — wrong password or corrupted data");
   }
 }
 

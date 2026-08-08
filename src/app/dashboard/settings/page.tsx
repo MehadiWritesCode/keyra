@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
   KeyRound,
   Download,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
+import { useVault } from "@/hooks/useVault";
 
 // ---------------------------------------------------------------------------
 // JS-based breakpoint check (same approach used across the app so mobile vs
@@ -76,6 +78,7 @@ function SettingsRow({
   label,
   description,
   onClick,
+  disabled = false,
   danger = false,
   trailing,
 }: {
@@ -83,13 +86,15 @@ function SettingsRow({
   label: string;
   description?: string;
   onClick?: () => void;
+  disabled?: boolean;
   danger?: boolean;
   trailing?: ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+      disabled={disabled}
+      className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
     >
       <div
         className={[
@@ -399,7 +404,11 @@ function DangerConfirmModal({
 // ---------------------------------------------------------------------------
 export default function SettingsPage() {
   const isMobile = useIsMobile();
+  const router = useRouter();
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  // Real vault data — decrypted items/folders come straight out of this hook.
+  const { items, folders, loading: vaultLoading } = useVault();
 
   const [modal, setModal] = useState<
     "changePassword" | "clearVault" | "deleteAccount" | null
@@ -408,14 +417,43 @@ export default function SettingsPage() {
   const [importFileName, setImportFileName] = useState<string | null>(null);
 
   const handleExport = async () => {
+    if (vaultLoading) return;
     setExporting(true);
     try {
-      // TODO: wire to real export flow (likely needs master password
-      // confirmation too — swap this for a DangerConfirmModal-style flow
-      // if you want that extra step).
-      // const data = await exportVault();
-      await new Promise((r) => setTimeout(r, 600));
-      // trigger a download here once real data is available
+      const exportPayload = {
+        exportedAt: new Date().toISOString(),
+        version: 1,
+        folders: folders.map((f) => ({
+          id: f.id,
+          name: f.name,
+          createdAt: f.createdAt,
+        })),
+        items: items.map((i) => ({
+          id: i.id,
+          site: i.site,
+          username: i.username,
+          password: i.password,
+          notes: i.notes ?? "",
+          url: i.url ?? "",
+          folderId: i.folderId,
+          favorite: i.favorite,
+          createdAt: i.createdAt,
+        })),
+      };
+
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `keyra-vault-export-${new Date()
+        .toISOString()
+        .slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     } finally {
       setExporting(false);
     }
@@ -491,10 +529,17 @@ export default function SettingsPage() {
               <SettingsRow
                 icon={Download}
                 label="Export vault"
-                description="Download an encrypted backup of your data"
+                description={
+                  exporting
+                    ? "Preparing your download…"
+                    : `Download a backup of your ${items.length} item${
+                        items.length === 1 ? "" : "s"
+                      }`
+                }
                 onClick={handleExport}
+                disabled={exporting || vaultLoading}
                 trailing={
-                  exporting ? (
+                  exporting || vaultLoading ? (
                     <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
                   ) : undefined
                 }
@@ -513,7 +558,7 @@ export default function SettingsPage() {
                 icon={Trash2}
                 label="Trash"
                 description="Recover recently deleted items"
-                onClick={() => console.log("navigate to trash")}
+                onClick={() => router.push("/trash")}
               />
             </SettingsGroup>
             <input

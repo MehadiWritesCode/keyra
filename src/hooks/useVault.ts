@@ -25,6 +25,7 @@ interface FolderRow {
   encrypted_name: string;
   iv: string;
   created_at: string;
+  deleted_at: string | null;
 }
 
 export type VaultItemInput = Omit<DecryptedVaultItem, "id">;
@@ -32,7 +33,9 @@ export type VaultItemInput = Omit<DecryptedVaultItem, "id">;
 export function useVault() {
   const [items, setItems] = useState<VaultItem[]>([]);
   const [folders, setFolders] = useState<VaultFolder[]>([]);
+  const [trashedItems, setTrashedItems] = useState<VaultItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [trashLoading, setTrashLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const vaultKey = useVaultStore((s) => s.vaultKey);
@@ -48,6 +51,7 @@ export function useVault() {
       const { data, error: dbError } = await supabase
         .from("vault_items")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
       if (dbError) throw dbError;
@@ -84,6 +88,7 @@ export function useVault() {
       const { data, error: dbError } = await supabase
         .from("folders")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true });
 
       if (dbError) throw dbError;
@@ -108,6 +113,83 @@ export function useVault() {
       setError("Failed to load folders");
     }
   }, [vaultKey]);
+
+  // ---- Trash ----
+
+  const fetchTrashedItems = useCallback(async () => {
+    if (!vaultKey) return;
+
+    setTrashLoading(true);
+    setError(null);
+
+    try {
+      const { data, error: dbError } = await supabase
+        .from("vault_items")
+        .select("*")
+        .not("deleted_at", "is", null)
+        .order("deleted_at", { ascending: false });
+
+      if (dbError) throw dbError;
+
+      const decrypted = await Promise.all(
+        (data as VaultItemRow[]).map(async (row) => {
+          const payload = await decryptData<VaultItemInput>(vaultKey, {
+            ciphertext: row.encrypted_data,
+            iv: row.iv,
+          });
+          return {
+            id: row.id,
+            ...payload,
+            favorite: row.favorite,
+            folderId: row.folder_id ?? null,
+            createdAt: row.created_at,
+          } satisfies VaultItem;
+        }),
+      );
+
+      setTrashedItems(decrypted);
+    } catch (err) {
+      console.error(err);
+      setError("Failed to load trash");
+    } finally {
+      setTrashLoading(false);
+    }
+  }, [vaultKey]);
+
+  const restoreItem = useCallback(
+    async (id: string) => {
+      const { error: dbError } = await supabase
+        .from("vault_items")
+        .update({ deleted_at: null })
+        .eq("id", id);
+
+      if (dbError) throw dbError;
+
+      setTrashedItems((prev) => prev.filter((i) => i.id !== id));
+      await fetchItems();
+    },
+    [fetchItems],
+  );
+
+  const permanentlyDeleteItem = useCallback(async (id: string) => {
+    const { error: dbError } = await supabase
+      .from("vault_items")
+      .delete()
+      .eq("id", id);
+
+    if (dbError) throw dbError;
+    setTrashedItems((prev) => prev.filter((i) => i.id !== id));
+  }, []);
+
+  const emptyTrash = useCallback(async () => {
+    const { error: dbError } = await supabase
+      .from("vault_items")
+      .delete()
+      .not("deleted_at", "is", null);
+
+    if (dbError) throw dbError;
+    setTrashedItems([]);
+  }, []);
 
   useEffect(() => {
     fetchItems();
@@ -155,15 +237,24 @@ export function useVault() {
     [vaultKey, fetchItems],
   );
 
-  const deleteItem = useCallback(async (id: string) => {
-    const { error: dbError } = await supabase
-      .from("vault_items")
-      .delete()
-      .eq("id", id);
+  // Soft delete — item টা trash-এ চলে যাবে, recover করা যাবে "Trash" থেকে।
+  const deleteItem = useCallback(
+    async (id: string) => {
+      const prevItems = items;
+      setItems((prev) => prev.filter((i) => i.id !== id));
 
-    if (dbError) throw dbError;
-    setItems((prev) => prev.filter((i) => i.id !== id));
-  }, []);
+      const { error: dbError } = await supabase
+        .from("vault_items")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id);
+
+      if (dbError) {
+        setItems(prevItems);
+        throw dbError;
+      }
+    },
+    [items],
+  );
 
   const toggleFavorite = useCallback(async (id: string, favorite: boolean) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, favorite } : i)));
@@ -276,5 +367,12 @@ export function useVault() {
     renameFolder,
     deleteFolder,
     refetch: fetchItems,
+    // Trash
+    trashedItems,
+    trashLoading,
+    fetchTrashedItems,
+    restoreItem,
+    permanentlyDeleteItem,
+    emptyTrash,
   };
 }
