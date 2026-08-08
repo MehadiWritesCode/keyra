@@ -39,6 +39,8 @@ function useIsMobile(breakpointPx = 640) {
 
 const LONG_PRESS_MS = 350;
 const MOVE_CANCEL_PX = 10;
+const AUTOSCROLL_EDGE_PX = 56; // start scrolling once finger is this close to an edge
+const AUTOSCROLL_MAX_SPEED = 14; // px per animation frame at the very edge
 
 export default function VaultPage() {
   const {
@@ -79,6 +81,14 @@ export default function VaultPage() {
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef(false);
   const pressStartRef = useRef({ x: 0, y: 0 });
+
+  // Auto-scroll bookkeeping for the mobile folder-drop popup — the finger is
+  // busy dragging the item, so the row can't be scrolled by hand. Instead we
+  // nudge scrollLeft ourselves whenever the finger sits near an edge.
+  const folderScrollRef = useRef<HTMLDivElement>(null);
+  const autoScrollRafRef = useRef<number | null>(null);
+  const autoScrollDirRef = useRef<0 | 1 | -1>(0);
+  const autoScrollSpeedRef = useRef(0);
 
   const toggleExpanded = (id: string) => {
     setExpandedIds((prev) => {
@@ -140,6 +150,78 @@ export default function VaultPage() {
   const closeSearch = () => {
     setSearchOpen(false);
     setSearchQuery("");
+  };
+
+  // ---- Auto-scroll loop for the mobile folder popup ----
+  const stopAutoScroll = () => {
+    if (autoScrollRafRef.current != null) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+    autoScrollDirRef.current = 0;
+    autoScrollSpeedRef.current = 0;
+  };
+
+  const startAutoScrollLoop = () => {
+    if (autoScrollRafRef.current != null) return; // already running
+    const step = () => {
+      const el = folderScrollRef.current;
+      if (el && autoScrollDirRef.current !== 0) {
+        el.scrollLeft += autoScrollDirRef.current * autoScrollSpeedRef.current;
+        autoScrollRafRef.current = requestAnimationFrame(step);
+      } else {
+        autoScrollRafRef.current = null;
+      }
+    };
+    autoScrollRafRef.current = requestAnimationFrame(step);
+  };
+
+  // Called on every drag-move while the mobile folder popup is open —
+  // figures out if the finger is near the left/right edge of the popup's
+  // scroll container and, if so, kicks off (or updates) the auto-scroll.
+  const updateFolderAutoScroll = (clientX: number, clientY: number) => {
+    const el = folderScrollRef.current;
+    if (!el) {
+      stopAutoScroll();
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+
+    // Only auto-scroll while the finger is actually within the popup's
+    // vertical band — otherwise dragging near the screen edges elsewhere
+    // would trigger it unintentionally.
+    if (clientY < rect.top - 20 || clientY > rect.bottom + 20) {
+      stopAutoScroll();
+      return;
+    }
+
+    let dir: 0 | 1 | -1 = 0;
+    let speed = 0;
+
+    if (clientX < rect.left + AUTOSCROLL_EDGE_PX) {
+      const depth = Math.min(
+        1,
+        (rect.left + AUTOSCROLL_EDGE_PX - clientX) / AUTOSCROLL_EDGE_PX,
+      );
+      dir = -1;
+      speed = AUTOSCROLL_MAX_SPEED * depth;
+    } else if (clientX > rect.right - AUTOSCROLL_EDGE_PX) {
+      const depth = Math.min(
+        1,
+        (clientX - (rect.right - AUTOSCROLL_EDGE_PX)) / AUTOSCROLL_EDGE_PX,
+      );
+      dir = 1;
+      speed = AUTOSCROLL_MAX_SPEED * depth;
+    }
+
+    autoScrollDirRef.current = dir;
+    autoScrollSpeedRef.current = speed;
+
+    if (dir !== 0) {
+      startAutoScrollLoop();
+    } else {
+      stopAutoScroll();
+    }
   };
 
   // ---- Desktop: grip-handle drag (unchanged) ----
@@ -224,11 +306,14 @@ export default function VaultPage() {
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const target = el?.closest("[data-folder-id]") as HTMLElement | null;
     setDropTargetId((target?.dataset.folderId as FolderFilter) ?? null);
+
+    updateFolderAutoScroll(e.clientX, e.clientY);
   };
 
   const handleHeaderPointerUp = async (item: VaultItem) => {
     if (!isMobile) return;
     clearLongPressTimer();
+    stopAutoScroll();
 
     if (!longPressTriggeredRef.current) {
       // Plain tap — expand/collapse.
@@ -256,10 +341,21 @@ export default function VaultPage() {
   const handleHeaderPointerCancel = () => {
     if (!isMobile) return;
     clearLongPressTimer();
+    stopAutoScroll();
     longPressTriggeredRef.current = false;
     setDraggingItem(null);
     setDropTargetId(null);
   };
+
+  // Safety net: if the drag state ever gets cleared while the loop is
+  // still running (e.g. component re-render edge cases), stop it.
+  useEffect(() => {
+    if (!draggingItem) stopAutoScroll();
+  }, [draggingItem]);
+
+  useEffect(() => {
+    return () => stopAutoScroll();
+  }, []);
 
   const mobileFolderChipClass = (id: FolderFilter) =>
     [
@@ -636,7 +732,10 @@ export default function VaultPage() {
           <p className="text-center text-xs font-medium text-slate-400 mb-2">
             Drop on a folder
           </p>
-          <div className="flex items-start gap-3 overflow-x-auto px-4 pb-1">
+          <div
+            ref={folderScrollRef}
+            className="flex items-start gap-3 overflow-x-auto px-4 pb-1 scrollbar-none"
+          >
             <div
               data-folder-id="uncategorized"
               className={mobileFolderChipClass("uncategorized")}
