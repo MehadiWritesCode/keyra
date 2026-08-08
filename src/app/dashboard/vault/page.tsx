@@ -14,17 +14,19 @@ import {
   X,
   ChevronDown,
   Inbox,
+  Paperclip,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { useVault, type VaultItem } from "@/hooks/useVault";
 import { VaultItemForm } from "@/components/vault/VaultItemForm";
 import { FolderBar, type FolderFilter } from "@/components/vault/FolderBar";
+import { AttachmentPreviewModal } from "@/components/vault/AttachmentPreviewModal";
+import type { VaultAttachment } from "@/types/vault";
 import Link from "next/link";
 
-// Single source of truth for the mobile/desktop split.
 function useIsMobile(breakpointPx = 640) {
-  const [isMobile, setIsMobile] = useState(true); // default to mobile-first
+  const [isMobile, setIsMobile] = useState(true);
 
   useEffect(() => {
     const mql = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
@@ -39,8 +41,8 @@ function useIsMobile(breakpointPx = 640) {
 
 const LONG_PRESS_MS = 350;
 const MOVE_CANCEL_PX = 10;
-const AUTOSCROLL_EDGE_PX = 56; // start scrolling once finger is this close to an edge
-const AUTOSCROLL_MAX_SPEED = 14; // px per animation frame at the very edge
+const AUTOSCROLL_EDGE_PX = 56;
+const AUTOSCROLL_MAX_SPEED = 14;
 
 export default function VaultPage() {
   const {
@@ -56,6 +58,7 @@ export default function VaultPage() {
     addFolder,
     renameFolder,
     deleteFolder,
+    downloadAttachment,
   } = useVault();
 
   const isMobile = useIsMobile();
@@ -65,26 +68,26 @@ export default function VaultPage() {
   const [visiblePasswordId, setVisiblePasswordId] = useState<string | null>(
     null,
   );
+  const [visibleFieldId, setVisibleFieldId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VaultItem | undefined>();
   const [folderFilter, setFolderFilter] = useState<FolderFilter>("all");
+
+  const [previewState, setPreviewState] = useState<{
+    attachments: VaultAttachment[];
+    index: number;
+  } | null>(null);
 
   const [draggingItem, setDraggingItem] = useState<VaultItem | null>(null);
   const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
   const [dropTargetId, setDropTargetId] = useState<FolderFilter | null>(null);
 
-  // Collapsed-by-default on mobile; irrelevant on desktop (always expanded).
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
-  // Long-press-to-drag bookkeeping (mobile). Refs since it's transient,
-  // per-gesture state that shouldn't trigger re-renders.
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef(false);
   const pressStartRef = useRef({ x: 0, y: 0 });
 
-  // Auto-scroll bookkeeping for the mobile folder-drop popup — the finger is
-  // busy dragging the item, so the row can't be scrolled by hand. Instead we
-  // nudge scrollLeft ourselves whenever the finger sits near an edge.
   const folderScrollRef = useRef<HTMLDivElement>(null);
   const autoScrollRafRef = useRef<number | null>(null);
   const autoScrollDirRef = useRef<0 | 1 | -1>(0);
@@ -152,7 +155,14 @@ export default function VaultPage() {
     setSearchQuery("");
   };
 
-  // ---- Auto-scroll loop for the mobile folder popup ----
+  const openAttachmentPreview = (
+    attachments: VaultAttachment[],
+    attachment: VaultAttachment,
+  ) => {
+    const index = attachments.findIndex((a) => a.id === attachment.id);
+    setPreviewState({ attachments, index: index === -1 ? 0 : index });
+  };
+
   const stopAutoScroll = () => {
     if (autoScrollRafRef.current != null) {
       cancelAnimationFrame(autoScrollRafRef.current);
@@ -163,7 +173,7 @@ export default function VaultPage() {
   };
 
   const startAutoScrollLoop = () => {
-    if (autoScrollRafRef.current != null) return; // already running
+    if (autoScrollRafRef.current != null) return;
     const step = () => {
       const el = folderScrollRef.current;
       if (el && autoScrollDirRef.current !== 0) {
@@ -176,9 +186,6 @@ export default function VaultPage() {
     autoScrollRafRef.current = requestAnimationFrame(step);
   };
 
-  // Called on every drag-move while the mobile folder popup is open —
-  // figures out if the finger is near the left/right edge of the popup's
-  // scroll container and, if so, kicks off (or updates) the auto-scroll.
   const updateFolderAutoScroll = (clientX: number, clientY: number) => {
     const el = folderScrollRef.current;
     if (!el) {
@@ -187,9 +194,6 @@ export default function VaultPage() {
     }
     const rect = el.getBoundingClientRect();
 
-    // Only auto-scroll while the finger is actually within the popup's
-    // vertical band — otherwise dragging near the screen edges elsewhere
-    // would trigger it unintentionally.
     if (clientY < rect.top - 20 || clientY > rect.bottom + 20) {
       stopAutoScroll();
       return;
@@ -224,7 +228,6 @@ export default function VaultPage() {
     }
   };
 
-  // ---- Desktop: grip-handle drag (unchanged) ----
   const handleDragStart = (e: React.PointerEvent, item: VaultItem) => {
     e.preventDefault();
     e.stopPropagation();
@@ -258,9 +261,6 @@ export default function VaultPage() {
     setDropTargetId(null);
   };
 
-  // ---- Mobile: long-press anywhere on the card header to drag ----
-  // Short press/tap = expand/collapse. Hold ~350ms without much movement
-  // = starts a drag, revealing a folder-target overlay to drop onto.
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
@@ -281,7 +281,7 @@ export default function VaultPage() {
       try {
         el.setPointerCapture(pointerId);
       } catch {
-        // ignore — capture is a nice-to-have, not required
+        // ignore
       }
       if (navigator.vibrate) navigator.vibrate(15);
       setDraggingItem(item);
@@ -296,7 +296,6 @@ export default function VaultPage() {
       const dx = e.clientX - pressStartRef.current.x;
       const dy = e.clientY - pressStartRef.current.y;
       if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
-        // Moved before the hold registered — treat as a scroll, not a drag.
         clearLongPressTimer();
       }
       return;
@@ -316,7 +315,6 @@ export default function VaultPage() {
     stopAutoScroll();
 
     if (!longPressTriggeredRef.current) {
-      // Plain tap — expand/collapse.
       toggleExpanded(item.id);
       return;
     }
@@ -347,8 +345,6 @@ export default function VaultPage() {
     setDropTargetId(null);
   };
 
-  // Safety net: if the drag state ever gets cleared while the loop is
-  // still running (e.g. component re-render edge cases), stop it.
   useEffect(() => {
     if (!draggingItem) stopAutoScroll();
   }, [draggingItem]);
@@ -376,7 +372,6 @@ export default function VaultPage() {
       <div className="space-y-4 mt-4 md:mt-0">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 sm:px-0">
-          {/* Title — shrinks out of the way while mobile search is open */}
           <div
             className={[
               "min-w-0 overflow-hidden transition-all duration-300 ease-out",
@@ -394,7 +389,6 @@ export default function VaultPage() {
             </p>
           </div>
 
-          {/* Desktop: static full search bar */}
           {!isMobile && (
             <div className="flex-1 relative">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -408,7 +402,6 @@ export default function VaultPage() {
             </div>
           )}
 
-          {/* Mobile: search icon that grows into an inline input, sliding open to the left */}
           {isMobile && (
             <div
               className={[
@@ -446,7 +439,6 @@ export default function VaultPage() {
             </div>
           )}
 
-          {/* Add button */}
           {isMobile ? (
             !searchOpen && (
               <Button
@@ -467,7 +459,6 @@ export default function VaultPage() {
           )}
         </div>
 
-        {/* Folder bar */}
         <FolderBar
           folders={folders}
           activeFilter={folderFilter}
@@ -482,7 +473,6 @@ export default function VaultPage() {
           onDeleteFolder={deleteFolder}
         />
 
-        {/* Error */}
         {error && (
           <div className="mx-4 sm:mx-0 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3">
             <p className="text-sm font-medium text-red-600 dark:text-red-400">
@@ -491,14 +481,12 @@ export default function VaultPage() {
           </div>
         )}
 
-        {/* Loading */}
         {loading && (
           <div className="flex justify-center py-16">
             <div className="w-8 h-8 border-2 border-slate-300 border-t-blue-600 rounded-full animate-spin" />
           </div>
         )}
 
-        {/* Items */}
         {!loading && filteredItems.length > 0 && (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 sm:divide-y-0 sm:grid-vault-items sm:px-0">
             {filteredItems.map((item) => {
@@ -513,7 +501,6 @@ export default function VaultPage() {
                   ].join(" ")}
                 >
                   <div className="sm:p-6 space-y-3 sm:space-y-4">
-                    {/* Header — tap to expand/collapse, long-press to drag on mobile */}
                     <div
                       onPointerDown={(e) => handleHeaderPointerDown(e, item)}
                       onPointerMove={handleHeaderPointerMove}
@@ -597,7 +584,6 @@ export default function VaultPage() {
 
                     {isExpanded && (
                       <>
-                        {/* Credentials */}
                         <div className="space-y-2.5">
                           <div>
                             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -609,7 +595,7 @@ export default function VaultPage() {
                               </code>
                               <button
                                 onClick={() => handleCopy(item.username)}
-                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
@@ -636,7 +622,7 @@ export default function VaultPage() {
                                       : item.id,
                                   )
                                 }
-                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
                               >
                                 {visiblePasswordId === item.id ? (
                                   <EyeOff className="w-4 h-4" />
@@ -646,15 +632,84 @@ export default function VaultPage() {
                               </button>
                               <button
                                 onClick={() => handleCopy(item.password)}
-                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
                             </div>
                           </div>
+
+                          {item.customFields &&
+                            item.customFields.length > 0 && (
+                              <>
+                                {item.customFields.map((field) => (
+                                  <div key={field.id}>
+                                    <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                      {field.label || "Field"}
+                                    </label>
+                                    <div className="flex items-center gap-1 mt-1">
+                                      <code className="flex-1 text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-lg font-mono truncate">
+                                        {field.isSecret
+                                          ? visibleFieldId === field.id
+                                            ? field.value
+                                            : "•".repeat(
+                                                Math.min(
+                                                  field.value.length,
+                                                  14,
+                                                ),
+                                              )
+                                          : field.value}
+                                      </code>
+                                      {field.isSecret && (
+                                        <button
+                                          onClick={() =>
+                                            setVisibleFieldId(
+                                              visibleFieldId === field.id
+                                                ? null
+                                                : field.id,
+                                            )
+                                          }
+                                          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
+                                        >
+                                          {visibleFieldId === field.id ? (
+                                            <EyeOff className="w-4 h-4" />
+                                          ) : (
+                                            <Eye className="w-4 h-4" />
+                                          )}
+                                        </button>
+                                      )}
+                                      <button
+                                        onClick={() => handleCopy(field.value)}
+                                        className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-90 transition-transform"
+                                      >
+                                        <Copy className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </>
+                            )}
                         </div>
 
-                        {/* Folder select (fallback for no-drag) */}
+                        {item.attachments && item.attachments.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {item.attachments.map((att) => (
+                              <button
+                                key={att.id}
+                                onClick={() =>
+                                  openAttachmentPreview(item.attachments!, att)
+                                }
+                                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
+                              >
+                                <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate max-w-[120px]">
+                                  {att.fileName}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
                         {folders.length > 0 && (
                           <div className="flex items-center gap-1.5 text-xs text-slate-400">
                             <FolderInput className="w-3.5 h-3.5 shrink-0" />
@@ -675,7 +730,6 @@ export default function VaultPage() {
                           </div>
                         )}
 
-                        {/* Actions */}
                         <div className="flex gap-2 pt-1">
                           <Button
                             variant="secondary"
@@ -687,7 +741,7 @@ export default function VaultPage() {
                           </Button>
                           <button
                             onClick={() => handleDelete(item.id)}
-                            className="px-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                            className="px-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 active:scale-95 transition-all"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -701,7 +755,6 @@ export default function VaultPage() {
           </div>
         )}
 
-        {/* Empty state */}
         {!loading && filteredItems.length === 0 && (
           <div className="text-center py-16 px-4">
             <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto mb-4 flex items-center justify-center">
@@ -726,7 +779,6 @@ export default function VaultPage() {
         )}
       </div>
 
-      {/* Mobile: folder-target popup shown while long-press-dragging */}
       {isMobile && draggingItem && (
         <div className="fixed inset-x-0 bottom-0 z-[65] pb-[max(env(safe-area-inset-bottom),1rem)] pt-4 bg-gradient-to-t from-white dark:from-slate-900 from-60% to-transparent">
           <p className="text-center text-xs font-medium text-slate-400 mb-2">
@@ -768,7 +820,6 @@ export default function VaultPage() {
         </div>
       )}
 
-      {/* Floating drag ghost */}
       {draggingItem && (
         <div
           className="fixed z-[70] pointer-events-none flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium shadow-xl"
@@ -789,6 +840,15 @@ export default function VaultPage() {
             editingItem ? updateItem(editingItem.id, data) : addItem(data)
           }
           onClose={() => setFormOpen(false)}
+        />
+      )}
+
+      {previewState && (
+        <AttachmentPreviewModal
+          attachments={previewState.attachments}
+          initialIndex={previewState.index}
+          onClose={() => setPreviewState(null)}
+          downloadAttachment={downloadAttachment}
         />
       )}
     </DashboardLayout>

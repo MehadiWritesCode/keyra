@@ -5,7 +5,12 @@ import { createClient } from "@/lib/supabase/client";
 import { useVaultStore } from "@/store/vaultStore";
 import { encryptData } from "@/lib/crypto/encrypt";
 import { decryptData } from "@/lib/crypto/decrypt";
-import type { DecryptedVaultItem, VaultItemRow } from "@/types/vault";
+import { encryptFile, decryptFile } from "@/lib/crypto/encryptFile";
+import type {
+  DecryptedVaultItem,
+  VaultItemRow,
+  VaultAttachment,
+} from "@/types/vault";
 
 export interface VaultItem extends Omit<DecryptedVaultItem, "id"> {
   id: string;
@@ -237,7 +242,6 @@ export function useVault() {
     [vaultKey, fetchItems],
   );
 
-  // Soft delete — item টা trash-এ চলে যাবে, recover করা যাবে "Trash" থেকে।
   const deleteItem = useCallback(
     async (id: string) => {
       const prevItems = items;
@@ -335,7 +339,6 @@ export function useVault() {
   );
 
   const deleteFolder = useCallback(async (id: string) => {
-    // এই folder-এর item গুলো uncategorized হয়ে যাবে (schema-তে ON DELETE constraint নেই বলে ম্যানুয়ালি করছি)
     await supabase
       .from("vault_items")
       .update({ folder_id: null })
@@ -353,6 +356,82 @@ export function useVault() {
     );
   }, []);
 
+  // ---- Attachments ----
+
+  const uploadAttachment = useCallback(
+    async (
+      itemId: string,
+      file: File,
+      onProgress?: (pct: number) => void,
+    ): Promise<VaultAttachment> => {
+      if (!vaultKey) throw new Error("Vault is locked");
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      onProgress?.(10);
+      const encrypted = await encryptFile(vaultKey, file);
+      onProgress?.(40);
+
+      const attachmentId = crypto.randomUUID();
+      const storagePath = `${user.id}/${itemId}/${attachmentId}.enc`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("vault-attachments")
+        .upload(storagePath, encrypted.ciphertext, {
+          contentType: "text/plain",
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+      onProgress?.(90);
+
+      const attachment: VaultAttachment = {
+        id: attachmentId,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || "application/octet-stream",
+        storagePath,
+        iv: encrypted.iv,
+      };
+
+      onProgress?.(100);
+      return attachment;
+    },
+    [vaultKey],
+  );
+
+  const downloadAttachment = useCallback(
+    async (attachment: VaultAttachment): Promise<Blob> => {
+      if (!vaultKey) throw new Error("Vault is locked");
+
+      const { data, error: downloadError } = await supabase.storage
+        .from("vault-attachments")
+        .download(attachment.storagePath);
+
+      if (downloadError) throw downloadError;
+
+      const ciphertext = await data.text();
+
+      return decryptFile(
+        vaultKey,
+        { ciphertext, iv: attachment.iv },
+        attachment.mimeType,
+      );
+    },
+    [vaultKey],
+  );
+
+  const deleteAttachment = useCallback(async (storagePath: string) => {
+    const { error: deleteError } = await supabase.storage
+      .from("vault-attachments")
+      .remove([storagePath]);
+
+    if (deleteError) throw deleteError;
+  }, []);
+
   return {
     items,
     folders,
@@ -367,12 +446,14 @@ export function useVault() {
     renameFolder,
     deleteFolder,
     refetch: fetchItems,
-    // Trash
     trashedItems,
     trashLoading,
     fetchTrashedItems,
     restoreItem,
     permanentlyDeleteItem,
     emptyTrash,
+    uploadAttachment,
+    downloadAttachment,
+    deleteAttachment,
   };
 }

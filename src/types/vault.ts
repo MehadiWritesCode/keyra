@@ -9,7 +9,23 @@ export interface Profile {
 }
 
 export interface VaultKeyPayload {
-  vaultKeyRaw: string; // base64 — random generated AES key, master key  wrap
+  vaultKeyRaw: string; // base64 — random generated AES key, master key wrap
+}
+
+export interface CustomField {
+  id: string;
+  label: string;
+  value: string;
+  isSecret: boolean;
+}
+
+export interface VaultAttachment {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  storagePath: string;
+  iv: string;
 }
 
 export interface DecryptedVaultItem {
@@ -19,6 +35,8 @@ export interface DecryptedVaultItem {
   password: string;
   notes?: string;
   url?: string;
+  customFields?: CustomField[];
+  attachments?: VaultAttachment[];
 }
 
 export interface VaultItemRow {
