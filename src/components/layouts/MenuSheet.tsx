@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Moon, Sun, LogOut, Settings, ShieldCheck, X } from "lucide-react";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -11,7 +12,15 @@ interface Props {
 
 export function MenuSheet({ open, onClose, onLogout }: Props) {
   const { theme, toggleTheme } = useTheme();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
   if (!open) return null;
+
+  const handleConfirmLogout = () => {
+    setLogoutConfirmOpen(false);
+    onClose();
+    onLogout();
+  };
 
   return (
     <>
@@ -44,7 +53,7 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
         <div className="px-2 py-2">
           <button
             onClick={toggleTheme}
-            className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
           >
             <span className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
               {theme === "dark" ? (
@@ -78,12 +87,12 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
 
           <div className="divider mx-3.5 my-1" />
 
-          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm text-slate-900 dark:text-white">
+          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors text-sm text-slate-900 dark:text-white">
             <Settings className="w-4 h-4 text-slate-400" />
             Settings
           </button>
 
-          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm text-slate-900 dark:text-white">
+          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors text-sm text-slate-900 dark:text-white">
             <ShieldCheck className="w-4 h-4 text-slate-400" />
             Security check
           </button>
@@ -91,14 +100,48 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
           <div className="divider mx-3.5 my-1" />
 
           <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm text-red-600 dark:text-red-400"
+            onClick={() => setLogoutConfirmOpen(true)}
+            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 active:bg-red-100 dark:active:bg-red-900/30 transition-colors text-sm text-red-600 dark:text-red-400"
           >
             <LogOut className="w-4 h-4" />
             Log out
           </button>
         </div>
       </div>
+
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+          onClick={() => setLogoutConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Log out?
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+              You&apos;ll need to sign in again to access your vault.
+            </p>
+
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmLogout}
+                className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-medium text-white active:bg-red-700 transition-colors"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

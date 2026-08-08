@@ -64,17 +64,18 @@
   --color-amber-700: #b45309;
   --color-amber-800: #92400e;
   --color-amber-900: #78350f;
-  /* ---------- Color: Accent (custom, not default blue-500) ---------- */
-  --color-accent-50: #fff7ed;
-  --color-accent-100: #ffedd5;
-  --color-accent-200: #fed7aa;
-  --color-accent-300: #fdba74;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #ea7c1f;
-  --color-accent-600: #c8620f;
-  --color-accent-700: #9a4b0c;
-  --color-accent-800: #7c3d0f;
-  --color-accent-900: #653410;
+
+  /* ---------- Color: Accent (primary action — blue) ---------- */
+  --color-accent-50: #eff6ff;
+  --color-accent-100: #dbeafe;
+  --color-accent-200: #bfdbfe;
+  --color-accent-300: #93c5fd;
+  --color-accent-400: #60a5fa;
+  --color-accent-500: #3b82f6;
+  --color-accent-600: #2563eb;
+  --color-accent-700: #1d4ed8;
+  --color-accent-800: #1e40af;
+  --color-accent-900: #1e3a8a;
 
   /* ---------- Typography ---------- */
   --font-sans: "Inter", system-ui, sans-serif;

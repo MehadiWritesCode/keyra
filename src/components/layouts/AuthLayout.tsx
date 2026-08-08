@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 
 interface Props {
@@ -7,33 +9,114 @@ interface Props {
   children: ReactNode;
 }
 
+// JS-based breakpoint check — avoids relying on Tailwind's `sm:` media
+// queries, which can behave inconsistently across preview/emulator
+// environments where the reported CSS viewport width doesn't match the
+// visual frame size.
+function useIsMobile(breakpointPx = 640) {
+  const [isMobile, setIsMobile] = useState(true);
+
+  useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
+    const update = () => setIsMobile(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, [breakpointPx]);
+
+  return isMobile;
+}
+
 export function AuthLayout({ title, subtitle, children }: Props) {
+  const isMobile = useIsMobile();
+
   return (
-    <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+    <div className="relative min-h-screen flex flex-col bg-white dark:bg-slate-950 overflow-hidden">
+      {/* Background depth — desktop only */}
+      {!isMobile && (
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.08),transparent_55%)] dark:bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12),transparent_55%)]" />
+          <div
+            className="absolute inset-0 opacity-[0.4] dark:opacity-[0.15]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(148,163,184,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.08) 1px, transparent 1px)",
+              backgroundSize: "40px 40px",
+              maskImage:
+                "radial-gradient(ellipse 60% 50% at 50% 40%, black 40%, transparent 100%)",
+              WebkitMaskImage:
+                "radial-gradient(ellipse 60% 50% at 50% 40%, black 40%, transparent 100%)",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Top nav */}
+      <header className="relative z-10 px-6 py-5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Image
+            src="/icons/logo.svg"
+            alt="Keyra"
+            width={28}
+            height={28}
+            className="rounded-[8px]"
+          />
+          <span className="font-semibold text-sm text-slate-900 dark:text-white">
+            Keyra
+          </span>
+        </div>
+      </header>
+
+      {/* Main content */}
+      <div
+        className={[
+          "relative z-10 flex-1 flex flex-col items-center justify-center",
+          isMobile ? "px-5 py-6" : "px-6 py-10",
+        ].join(" ")}
+      >
         <div className="w-full max-w-sm">
-          <div className="flex flex-col items-center text-center mb-9">
-            <Image
-              src="/icons/logo.svg"
-              alt="Keyra"
-              width={52}
-              height={52}
-              className="rounded-[14px]"
-              priority
-            />
-            <h1 className="font-semibold text-[1.6rem] tracking-[-0.02em] text-slate-900 dark:text-white mt-4">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-xs">
-                {subtitle}
-              </p>
-            )}
+          <div
+            className={
+              isMobile
+                ? "" // borderless, full-width, flat — no card on mobile
+                : "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm dark:shadow-none px-8 py-10"
+            }
+          >
+            <div
+              className={[
+                "flex flex-col items-center text-center",
+                isMobile ? "mb-7" : "mb-8",
+              ].join(" ")}
+            >
+              <Image
+                src="/icons/logo.svg"
+                alt="Keyra"
+                width={isMobile ? 44 : 52}
+                height={isMobile ? 44 : 52}
+                className="rounded-[14px]"
+                priority
+              />
+              <h1
+                className={[
+                  "font-semibold tracking-[-0.02em] text-slate-900 dark:text-white mt-4",
+                  isMobile ? "text-2xl" : "text-[1.6rem]",
+                ].join(" ")}
+              >
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-xs">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+            <div className="space-y-4">{children}</div>
           </div>
-          {children}
         </div>
       </div>
-      <footer className="px-6 py-6 text-center">
+
+      {/* Footer */}
+      <footer className="relative z-10 px-6 py-6 text-center">
         <p className="text-[0.75rem] text-slate-400">
           Design &amp; development by{" "}
           <span className="text-slate-600 dark:text-slate-300 font-medium">
