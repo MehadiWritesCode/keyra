@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { KeyRound } from "lucide-react";
+import Image from "next/image";
 
 interface Props {
   title: string;
@@ -13,7 +13,14 @@ export function AuthLayout({ title, subtitle, children }: Props) {
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="flex flex-col items-center text-center mb-9">
-            <KeyRound className="w-6 h-6 text-accent-500" />
+            <Image
+              src="/icons/logo.svg"
+              alt="Keyra"
+              width={52}
+              height={52}
+              className="rounded-[14px]"
+              priority
+            />
             <h1 className="font-semibold text-[1.6rem] tracking-[-0.02em] text-slate-900 dark:text-white mt-4">
               {title}
             </h1>

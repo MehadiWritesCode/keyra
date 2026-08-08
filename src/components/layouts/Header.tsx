@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Search, MoreVertical, X, KeyRound } from "lucide-react";
+import Image from "next/image";
+import { Search, MoreVertical, X } from "lucide-react";
 import { MenuSheet } from "./MenuSheet";
 
 interface Props {
@@ -20,7 +21,14 @@ export function Header({ searchValue, onSearchChange, onLogout }: Props) {
         <div className="h-14 sm:h-16 flex items-center gap-3 px-4 sm:px-6 max-w-7xl mx-auto">
           {!mobileSearchOpen && (
             <a href="/vault" className="flex items-center gap-2 shrink-0">
-              <KeyRound className="w-[18px] h-[18px] text-accent-500" />
+              <Image
+                src="/icons/logo.svg"
+                alt="Keyra"
+                width={22}
+                height={22}
+                className="rounded-[6px]"
+                priority
+              />
               <span className="font-semibold text-[1.05rem] tracking-[-0.02em] text-slate-900 dark:text-white">
                 Keyra
               </span>
