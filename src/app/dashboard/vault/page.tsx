@@ -12,6 +12,7 @@ import {
   GripVertical,
   FolderInput,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
@@ -69,6 +70,18 @@ export default function VaultPage() {
   const [dragPos, setDragPos] = useState({ x: 0, y: 0 });
   const [dropTargetId, setDropTargetId] = useState<FolderFilter | null>(null);
 
+  // Collapsed-by-default on mobile; irrelevant on desktop (always expanded).
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const toggleExpanded = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const folderCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     let uncategorized = 0;
@@ -124,6 +137,7 @@ export default function VaultPage() {
 
   const handleDragStart = (e: React.PointerEvent, item: VaultItem) => {
     e.preventDefault();
+    e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     setDraggingItem(item);
     setDragPos({ x: e.clientX, y: e.clientY });
@@ -284,161 +298,199 @@ export default function VaultPage() {
         {/* Items */}
         {!loading && filteredItems.length > 0 && (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 sm:divide-y-0 sm:grid-vault-items sm:px-0">
-            {filteredItems.map((item) => (
-              <div
-                key={item.id}
-                className={[
-                  "px-4 py-4 sm:p-0 sm:bg-white sm:dark:bg-slate-800 sm:rounded-lg sm:border sm:border-slate-200 sm:dark:border-slate-700 sm:hover:border-slate-300 sm:dark:hover:border-slate-600 transition-all",
-                  draggingItem?.id === item.id ? "opacity-40" : "",
-                ].join(" ")}
-              >
-                <div className="sm:p-6 space-y-3 sm:space-y-4">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-slate-900 dark:text-white truncate">
-                        {item.site}
-                      </h3>
-                      {item.url && (
-                        <Link
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                        >
-                          {item.url}
-                        </Link>
-                      )}
-                    </div>
+            {filteredItems.map((item) => {
+              const isExpanded = !isMobile || expandedIds.has(item.id);
 
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        onPointerDown={(e) => handleDragStart(e, item)}
-                        onPointerMove={handleDragMove}
-                        onPointerUp={handleDragEnd}
-                        onPointerCancel={handleDragEnd}
-                        style={{ touchAction: "none" }}
-                        className="p-1.5 text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing"
-                        aria-label="Drag to move to folder"
-                        title="Drag to a folder"
-                      >
-                        <GripVertical className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        onClick={() => toggleFavorite(item.id, !item.favorite)}
-                        className="p-1.5"
-                        title={
-                          item.favorite
-                            ? "Remove from favorites"
-                            : "Add to favorites"
-                        }
-                      >
-                        <Star
-                          className={`w-4 h-4 ${
-                            item.favorite
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-slate-300 dark:text-slate-600"
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Credentials */}
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Username
-                      </label>
-                      <div className="flex items-center gap-1 mt-1">
-                        <code className="flex-1 text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-lg font-mono truncate">
-                          {item.username}
-                        </code>
-                        <button
-                          onClick={() => handleCopy(item.username)}
-                          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                        >
-                          <Copy className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Password
-                      </label>
-                      <div className="flex items-center gap-1 mt-1">
-                        <code className="flex-1 text-sm bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-lg font-mono truncate">
-                          {visiblePasswordId === item.id
-                            ? item.password
-                            : "•".repeat(Math.min(item.password.length, 14))}
-                        </code>
-                        <button
-                          onClick={() =>
-                            setVisiblePasswordId(
-                              visiblePasswordId === item.id ? null : item.id,
-                            )
-                          }
-                          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                        >
-                          {visiblePasswordId === item.id ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleCopy(item.password)}
-                          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                        >
-                          <Copy className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Folder select (fallback for no-drag) */}
-                  {folders.length > 0 && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                      <FolderInput className="w-3.5 h-3.5 shrink-0" />
-                      <select
-                        value={item.folderId ?? ""}
-                        onChange={(e) =>
-                          handleMoveToFolder(item.id, e.target.value)
-                        }
-                        className="flex-1 bg-transparent text-slate-600 dark:text-slate-300 text-xs py-1 focus:outline-none"
-                      >
-                        <option value="">No folder</option>
-                        {folders.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Actions */}
-                  <div className="flex gap-2 pt-1">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      fullWidth
-                      onClick={() => openEditForm(item)}
-                    >
-                      Edit
-                    </Button>
+              return (
+                <div
+                  key={item.id}
+                  className={[
+                    "px-4 py-4 sm:p-0 sm:bg-white sm:dark:bg-slate-800 sm:rounded-lg sm:border sm:border-slate-200 sm:dark:border-slate-700 sm:hover:border-slate-300 sm:dark:hover:border-slate-600 transition-all",
+                    draggingItem?.id === item.id ? "opacity-40" : "",
+                  ].join(" ")}
+                >
+                  <div className="sm:p-6 space-y-3 sm:space-y-4">
+                    {/* Header — tappable to expand/collapse on mobile */}
                     <button
-                      onClick={() => handleDelete(item.id)}
-                      className="px-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                      type="button"
+                      onClick={() => isMobile && toggleExpanded(item.id)}
+                      className={[
+                        "w-full flex items-start justify-between gap-2 text-left",
+                        isMobile ? "cursor-pointer" : "cursor-default",
+                      ].join(" ")}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-slate-900 dark:text-white truncate">
+                          {item.site}
+                        </h3>
+                        {item.url && isExpanded && (
+                          <Link
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            {item.url}
+                          </Link>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {!isMobile && (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onPointerDown={(e) => handleDragStart(e, item)}
+                            onPointerMove={handleDragMove}
+                            onPointerUp={handleDragEnd}
+                            onPointerCancel={handleDragEnd}
+                            style={{ touchAction: "none" }}
+                            className="p-1.5 text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing"
+                            aria-label="Drag to move to folder"
+                            title="Drag to a folder"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </span>
+                        )}
+
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(item.id, !item.favorite);
+                          }}
+                          className="p-1.5"
+                          title={
+                            item.favorite
+                              ? "Remove from favorites"
+                              : "Add to favorites"
+                          }
+                        >
+                          <Star
+                            className={`w-4 h-4 ${
+                              item.favorite
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-slate-300 dark:text-slate-600"
+                            }`}
+                          />
+                        </span>
+
+                        {isMobile && (
+                          <ChevronDown
+                            className={[
+                              "w-4 h-4 text-slate-400 transition-transform duration-200",
+                              isExpanded ? "rotate-180" : "",
+                            ].join(" ")}
+                          />
+                        )}
+                      </div>
                     </button>
+
+                    {isExpanded && (
+                      <>
+                        {/* Credentials */}
+                        <div className="space-y-2.5">
+                          <div>
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              Username
+                            </label>
+                            <div className="flex items-center gap-1 mt-1">
+                              <code className="flex-1 text-sm text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-lg font-mono truncate">
+                                {item.username}
+                              </code>
+                              <button
+                                onClick={() => handleCopy(item.username)}
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              Password
+                            </label>
+                            <div className="flex items-center gap-1 mt-1">
+                              <code className="flex-1 text-sm bg-slate-50 dark:bg-slate-900 px-3 py-2 rounded-lg font-mono truncate">
+                                {visiblePasswordId === item.id
+                                  ? item.password
+                                  : "•".repeat(
+                                      Math.min(item.password.length, 14),
+                                    )}
+                              </code>
+                              <button
+                                onClick={() =>
+                                  setVisiblePasswordId(
+                                    visiblePasswordId === item.id
+                                      ? null
+                                      : item.id,
+                                  )
+                                }
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                              >
+                                {visiblePasswordId === item.id ? (
+                                  <EyeOff className="w-4 h-4" />
+                                ) : (
+                                  <Eye className="w-4 h-4" />
+                                )}
+                              </button>
+                              <button
+                                onClick={() => handleCopy(item.password)}
+                                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Folder select (fallback for no-drag) */}
+                        {folders.length > 0 && (
+                          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                            <FolderInput className="w-3.5 h-3.5 shrink-0" />
+                            <select
+                              value={item.folderId ?? ""}
+                              onChange={(e) =>
+                                handleMoveToFolder(item.id, e.target.value)
+                              }
+                              className="flex-1 bg-transparent text-slate-600 dark:text-slate-300 text-xs py-1 focus:outline-none"
+                            >
+                              <option value="">No folder</option>
+                              {folders.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {/* Actions */}
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
+                            onClick={() => openEditForm(item)}
+                          >
+                            Edit
+                          </Button>
+                          <button
+                            onClick={() => handleDelete(item.id)}
+                            className="px-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

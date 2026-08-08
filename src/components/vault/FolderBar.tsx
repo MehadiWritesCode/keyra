@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Plus,
   FolderOpen,
@@ -9,6 +9,8 @@ import {
   Pencil,
   X,
   Trash2,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import type { VaultFolder } from "@/hooks/useVault";
 
@@ -28,6 +30,21 @@ interface Props {
   onDeleteFolder: (id: string) => Promise<void>;
 }
 
+// Same mobile/desktop split logic used across the vault UI.
+function useIsMobile(breakpointPx = 640) {
+  const [isMobile, setIsMobile] = useState(true);
+
+  useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
+    const update = () => setIsMobile(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, [breakpointPx]);
+
+  return isMobile;
+}
+
 export function FolderBar({
   folders,
   activeFilter,
@@ -41,11 +58,14 @@ export function FolderBar({
   onRenameFolder,
   onDeleteFolder,
 }: Props) {
+  const isMobile = useIsMobile();
+
   const [addOpen, setAddOpen] = useState(false);
   const [addValue, setAddValue] = useState("");
   const [editFolder, setEditFolder] = useState<VaultFolder | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const handleAdd = async () => {
     const name = addValue.trim();
@@ -91,6 +111,11 @@ export function FolderBar({
     }
   };
 
+  const openEdit = (folder: VaultFolder) => {
+    setEditFolder(folder);
+    setEditValue(folder.name);
+  };
+
   // Clean, flat chip style — no scale/ring drama, just a subtle border
   // and a solid fill when active.
   const chipBase =
@@ -107,73 +132,216 @@ export function FolderBar({
         : "",
     ].join(" ");
 
+  const activeLabel =
+    activeFilter === "all"
+      ? "All"
+      : activeFilter === "uncategorized"
+        ? "Unfiled"
+        : (folders.find((f) => f.id === activeFilter)?.name ?? "All");
+
+  const activeCount =
+    activeFilter === "all"
+      ? totalCount
+      : activeFilter === "uncategorized"
+        ? uncategorizedCount
+        : (folderCounts[activeFilter] ?? 0);
+
+  const activeIcon =
+    activeFilter === "all" ? (
+      <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+    ) : activeFilter === "uncategorized" ? (
+      <Inbox className="w-3.5 h-3.5 shrink-0" />
+    ) : null;
+
   return (
     <>
       <div className="px-4 sm:px-0">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
-          <button
-            data-folder-id="all"
-            onClick={() => onSelectFilter("all")}
-            className={chipClass("all", activeFilter === "all")}
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            All
-            <span className="opacity-60 text-xs tabular-nums">
-              {totalCount}
-            </span>
-          </button>
+        {isMobile ? (
+          // Mobile: single dropdown trigger instead of horizontal scroll chips
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setDropdownOpen(true)}
+              className="flex-1 min-w-0 flex items-center gap-2 px-3.5 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white"
+            >
+              {activeIcon}
+              <span className="truncate">{activeLabel}</span>
+              <span className="opacity-60 text-xs tabular-nums">
+                {activeCount}
+              </span>
+              <ChevronDown className="w-4 h-4 ml-auto text-slate-400 shrink-0" />
+            </button>
 
-          <button
-            data-folder-id="uncategorized"
-            onClick={() => onSelectFilter("uncategorized")}
-            className={chipClass(
-              "uncategorized",
-              activeFilter === "uncategorized",
-            )}
-          >
-            <Inbox className="w-3.5 h-3.5" />
-            Unfiled
-            <span className="opacity-60 text-xs tabular-nums">
-              {uncategorizedCount}
-            </span>
-          </button>
+            <button
+              onClick={() => setAddOpen(true)}
+              title="New folder"
+              aria-label="New folder"
+              className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500"
+            >
+              <FolderPlus className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          // Desktop: original horizontal chip row (also used as drag-drop targets)
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
+            <button
+              data-folder-id="all"
+              onClick={() => onSelectFilter("all")}
+              className={chipClass("all", activeFilter === "all")}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              All
+              <span className="opacity-60 text-xs tabular-nums">
+                {totalCount}
+              </span>
+            </button>
 
-          {folders.map((folder) => {
-            const active = activeFilter === folder.id;
-            return (
-              <button
-                key={folder.id}
-                data-folder-id={folder.id}
-                onClick={() => {
-                  if (active) {
-                    setEditFolder(folder);
-                    setEditValue(folder.name);
-                  } else {
-                    onSelectFilter(folder.id);
-                  }
-                }}
-                className={chipClass(folder.id, active)}
-              >
-                <span className="truncate max-w-[110px]">{folder.name}</span>
-                <span className="opacity-60 text-xs tabular-nums">
-                  {folderCounts[folder.id] ?? 0}
-                </span>
-                {active && <Pencil className="w-3 h-3 ml-0.5 opacity-70" />}
-              </button>
-            );
-          })}
+            <button
+              data-folder-id="uncategorized"
+              onClick={() => onSelectFilter("uncategorized")}
+              className={chipClass(
+                "uncategorized",
+                activeFilter === "uncategorized",
+              )}
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              Unfiled
+              <span className="opacity-60 text-xs tabular-nums">
+                {uncategorizedCount}
+              </span>
+            </button>
 
-          {/* New folder — plain outline icon button, same height as chips */}
-          <button
-            onClick={() => setAddOpen(true)}
-            title="New folder"
-            aria-label="New folder"
-            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:text-blue-600 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
-          >
-            <FolderPlus className="w-4 h-4" />
-          </button>
-        </div>
+            {folders.map((folder) => {
+              const active = activeFilter === folder.id;
+              return (
+                <button
+                  key={folder.id}
+                  data-folder-id={folder.id}
+                  onClick={() => {
+                    if (active) {
+                      openEdit(folder);
+                    } else {
+                      onSelectFilter(folder.id);
+                    }
+                  }}
+                  className={chipClass(folder.id, active)}
+                >
+                  <span className="truncate max-w-[110px]">{folder.name}</span>
+                  <span className="opacity-60 text-xs tabular-nums">
+                    {folderCounts[folder.id] ?? 0}
+                  </span>
+                  {active && <Pencil className="w-3 h-3 ml-0.5 opacity-70" />}
+                </button>
+              );
+            })}
+
+            {/* New folder — plain outline icon button, same height as chips */}
+            <button
+              onClick={() => setAddOpen(true)}
+              title="New folder"
+              aria-label="New folder"
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:text-blue-600 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
+            >
+              <FolderPlus className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Mobile folder dropdown sheet */}
+      {dropdownOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
+          onClick={() => setDropdownOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-sm max-h-[70vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => {
+                onSelectFilter("all");
+                setDropdownOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <FolderOpen className="w-4 h-4 shrink-0 text-slate-400" />
+              <span className="flex-1 text-left truncate">All</span>
+              <span className="opacity-60 text-xs tabular-nums">
+                {totalCount}
+              </span>
+              {activeFilter === "all" && (
+                <Check className="w-4 h-4 text-blue-600 shrink-0" />
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectFilter("uncategorized");
+                setDropdownOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Inbox className="w-4 h-4 shrink-0 text-slate-400" />
+              <span className="flex-1 text-left truncate">Unfiled</span>
+              <span className="opacity-60 text-xs tabular-nums">
+                {uncategorizedCount}
+              </span>
+              {activeFilter === "uncategorized" && (
+                <Check className="w-4 h-4 text-blue-600 shrink-0" />
+              )}
+            </button>
+
+            {folders.length > 0 && (
+              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+            )}
+
+            {folders.map((folder) => (
+              <div key={folder.id} className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    onSelectFilter(folder.id);
+                    setDropdownOpen(false);
+                  }}
+                  className="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex-1 text-left truncate">
+                    {folder.name}
+                  </span>
+                  <span className="opacity-60 text-xs tabular-nums">
+                    {folderCounts[folder.id] ?? 0}
+                  </span>
+                  {activeFilter === folder.id && (
+                    <Check className="w-4 h-4 text-blue-600 shrink-0" />
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    openEdit(folder);
+                    setDropdownOpen(false);
+                  }}
+                  className="p-2.5 text-slate-400"
+                  aria-label={`Edit ${folder.name}`}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+
+            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+            <button
+              onClick={() => {
+                setDropdownOpen(false);
+                setAddOpen(true);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              New folder
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Add folder modal */}
       {addOpen && (
