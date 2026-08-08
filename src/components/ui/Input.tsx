@@ -5,6 +5,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   helperText?: string;
   icon?: React.ReactNode;
+  monospace?: boolean;
 }
 
 export function Input({
@@ -12,6 +13,7 @@ export function Input({
   error,
   helperText,
   icon,
+  monospace,
   className,
   id,
   type = "text",
@@ -24,11 +26,11 @@ export function Input({
       {label && (
         <label
           htmlFor={inputId}
-          className={`
-            block text-sm font-medium mb-2
-            ${error ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"}
-            transition-colors duration-200
-          `}
+          className={`block text-[0.8rem] font-medium mb-1.5 tracking-wide ${
+            error
+              ? "text-red-600 dark:text-red-400"
+              : "text-slate-500 dark:text-slate-400"
+          }`}
         >
           {label}
         </label>
@@ -36,7 +38,7 @@ export function Input({
 
       <div className="relative">
         {icon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 text-slate-400">
             {icon}
           </div>
         )}
@@ -44,46 +46,33 @@ export function Input({
         <input
           id={inputId}
           type={type}
-          className={`
-            w-full px-4 py-2.5 rounded-lg
-            bg-white dark:bg-slate-900
-            border-2 border-slate-200 dark:border-slate-700
-            text-slate-900 dark:text-white
-            placeholder-slate-500 dark:placeholder-slate-400
-
-            transition-all duration-200
-            focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20
-            dark:focus:border-blue-500 dark:focus:ring-blue-500/30
-
-            disabled:opacity-50 disabled:cursor-not-allowed
-            disabled:bg-slate-50 dark:disabled:bg-slate-800
-
-            ${error ? "border-red-500 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500 dark:focus:ring-red-500/30" : ""}
-
-            ${icon ? "pl-10" : ""}
-
-            ${className || ""}
-          `}
+          className={[
+            "w-full bg-transparent text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500",
+            "py-2.5 text-[0.95rem] border-0 border-b",
+            error ? "border-red-500" : "border-slate-300 dark:border-slate-600",
+            "focus:outline-none focus:border-accent-500",
+            "transition-colors duration-200",
+            "disabled:opacity-40 disabled:cursor-not-allowed",
+            monospace ? "font-mono" : "",
+            icon ? "pl-7" : "",
+            className || "",
+          ].join(" ")}
           {...props}
         />
       </div>
 
       {error && (
-        <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-400">
+        <p className="mt-1.5 text-[0.8rem] font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
-
       {helperText && !error && (
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {helperText}
-        </p>
+        <p className="mt-1.5 text-[0.8rem] text-slate-400">{helperText}</p>
       )}
     </div>
   );
 }
 
-// Textarea variant
 interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   error?: string;
@@ -105,10 +94,11 @@ export function Textarea({
       {label && (
         <label
           htmlFor={textareaId}
-          className={`
-            block text-sm font-medium mb-2
-            ${error ? "text-red-600 dark:text-red-400" : "text-slate-700 dark:text-slate-300"}
-          `}
+          className={`block text-[0.8rem] font-medium mb-1.5 tracking-wide ${
+            error
+              ? "text-red-600 dark:text-red-400"
+              : "text-slate-500 dark:text-slate-400"
+          }`}
         >
           {label}
         </label>
@@ -116,38 +106,24 @@ export function Textarea({
 
       <textarea
         id={textareaId}
-        className={`
-          w-full px-4 py-2.5 rounded-lg
-          bg-white dark:bg-slate-900
-          border-2 border-slate-200 dark:border-slate-700
-          text-slate-900 dark:text-white
-          placeholder-slate-500 dark:placeholder-slate-400
-
-          transition-all duration-200
-          focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20
-          dark:focus:border-blue-500 dark:focus:ring-blue-500/30
-
-          disabled:opacity-50 disabled:cursor-not-allowed
-
-          resize-vertical min-h-32
-
-          ${error ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : ""}
-
-          ${className || ""}
-        `}
+        className={[
+          "w-full bg-transparent text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500",
+          "py-2.5 text-[0.95rem] border-0 border-b resize-none min-h-24",
+          error ? "border-red-500" : "border-slate-300 dark:border-slate-600",
+          "focus:outline-none focus:border-accent-500",
+          "transition-colors duration-200",
+          className || "",
+        ].join(" ")}
         {...props}
       />
 
       {error && (
-        <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-400">
+        <p className="mt-1.5 text-[0.8rem] font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
-
       {helperText && !error && (
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {helperText}
-        </p>
+        <p className="mt-1.5 text-[0.8rem] text-slate-400">{helperText}</p>
       )}
     </div>
   );

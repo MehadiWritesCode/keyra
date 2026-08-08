@@ -11,10 +11,9 @@ interface VaultGateProps {
 }
 
 export function VaultGate({ children }: VaultGateProps) {
-  const { profile, loading, needsSetup } = useProfile();
+  const { profile, loading, needsSetup, refetch } = useProfile();
   const isUnlocked = useVaultStore((s) => s.isUnlocked);
 
-  // profile লোড হওয়া পর্যন্ত অপেক্ষা
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -34,11 +33,25 @@ export function VaultGate({ children }: VaultGateProps) {
   }
 
   if (needsSetup) {
-    return <MasterPasswordSetup userId={profile.id} onComplete={() => {}} />;
+    return (
+      <MasterPasswordSetup
+        userId={profile.id}
+        onComplete={() => {
+          refetch();
+        }}
+      />
+    );
   }
 
   if (!isUnlocked) {
-    return <MasterPasswordUnlock profile={profile} onComplete={() => {}} />;
+    return (
+      <MasterPasswordUnlock
+        profile={profile}
+        onComplete={() => {
+          refetch();
+        }}
+      />
+    );
   }
 
   return <>{children}</>;

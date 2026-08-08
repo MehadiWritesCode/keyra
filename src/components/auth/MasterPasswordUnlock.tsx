@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   deriveMasterKey,
   importAesKey,
@@ -9,6 +10,8 @@ import {
 import { decryptData } from "@/lib/crypto/decrypt";
 import { useVaultStore } from "@/store/vaultStore";
 import type { Profile, VaultKeyPayload } from "@/types/vault";
+import { AuthLayout } from "@/components/layouts/AuthLayout";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   profile: Profile;
@@ -17,6 +20,7 @@ interface Props {
 
 export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,45 +46,57 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
 
       setVaultKey(vaultKey);
       onComplete();
-    } catch (err) {
-      setError("ভুল মাস্টার পাসওয়ার্ড, আবার চেষ্টা করুন");
+    } catch {
+      setError("Incorrect master password. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm space-y-4">
-        <div className="text-center space-y-1">
-          <h1 className="text-xl font-bold">ভল্ট আনলক করুন</h1>
-          <p className="text-sm text-gray-500">
-            {profile.email} — আপনার মাস্টার পাসওয়ার্ড দিন
-          </p>
+    <AuthLayout title="Unlock your vault" subtitle={profile.email}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">
+            Master password
+          </label>
+          <div className="relative flex items-center">
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your master password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+              required
+              className="w-full px-4 py-2.5 pr-11 rounded-lg bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 transition-all duration-200 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:focus:border-blue-500 dark:focus:ring-blue-500/30"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              tabIndex={-1}
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="password"
-            placeholder="মাস্টার পাসওয়ার্ড"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2"
-            autoFocus
-            required
-          />
+        {error && (
+          <div className="rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3">
+            <p className="text-sm font-medium text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          </div>
+        )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-black text-white rounded-lg py-2.5 disabled:opacity-50"
-          >
-            {loading ? "আনলক হচ্ছে..." : "আনলক করুন"}
-          </button>
-        </form>
-      </div>
-    </div>
+        <Button type="submit" isLoading={loading} fullWidth>
+          Unlock
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

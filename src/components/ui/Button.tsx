@@ -8,6 +8,33 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   fullWidth?: boolean;
 }
 
+const sizeStyles = {
+  sm: "h-9 px-3.5 text-sm gap-1.5",
+  md: "h-11 px-5 text-[0.95rem] gap-2",
+  lg: "h-12 px-6 text-base gap-2",
+};
+
+const variantStyles: Record<string, string> = {
+  primary: `
+    bg-accent-500 text-white hover:bg-accent-600 active:bg-accent-700
+    shadow-sm hover:shadow-md
+  `,
+  secondary: `
+    bg-transparent text-slate-900 dark:text-white
+    border border-slate-300 dark:border-slate-600
+    hover:border-accent-500 hover:bg-accent-50 dark:hover:bg-accent-900/20
+  `,
+  danger: `
+    bg-red-600 text-white hover:bg-red-700 active:bg-red-800
+    shadow-sm hover:shadow-md
+  `,
+  ghost: `
+    bg-transparent text-slate-500 dark:text-slate-400
+    hover:text-slate-900 dark:hover:text-white
+    hover:bg-slate-100 dark:hover:bg-slate-800
+  `,
+};
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -19,63 +46,22 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const baseStyles = `
-    inline-flex items-center justify-center gap-2
-    font-medium rounded-lg transition-all duration-200
-    focus:outline-none focus:ring-2 focus:ring-offset-2
-    disabled:opacity-50 disabled:cursor-not-allowed
-  `;
-
-  const sizeStyles = {
-    sm: "px-3 py-2 text-sm",
-    md: "px-4 py-2.5 text-base",
-    lg: "px-6 py-3 text-lg",
-  };
-
-  const variantStyles = {
-    primary: `
-      bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800
-      dark:bg-blue-600 dark:hover:bg-blue-500
-      focus:ring-blue-500 focus:ring-offset-slate-50
-      dark:focus:ring-offset-slate-900
-      shadow-sm hover:shadow
-    `,
-    secondary: `
-      bg-slate-200 text-slate-900 hover:bg-slate-300 active:bg-slate-400
-      dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600
-      focus:ring-blue-500 focus:ring-offset-slate-50
-      dark:focus:ring-offset-slate-900
-    `,
-    danger: `
-      bg-red-600 text-white hover:bg-red-700 active:bg-red-800
-      dark:bg-red-600 dark:hover:bg-red-500
-      focus:ring-red-500 focus:ring-offset-slate-50
-      dark:focus:ring-offset-slate-900
-      shadow-sm hover:shadow
-    `,
-    ghost: `
-      text-slate-700 hover:bg-slate-100 active:bg-slate-200
-      dark:text-slate-300 dark:hover:bg-slate-800 dark:active:bg-slate-700
-      focus:ring-blue-500 focus:ring-offset-slate-50
-      dark:focus:ring-offset-slate-900
-    `,
-  };
-
   return (
     <button
-      className={`
-        ${baseStyles}
-        ${sizeStyles[size]}
-        ${variantStyles[variant]}
-        ${fullWidth ? "w-full" : ""}
-        ${className || ""}
-      `}
+      className={[
+        "relative inline-flex items-center justify-center rounded-full",
+        "font-medium tracking-[-0.01em] transition-all duration-150",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
+        "disabled:opacity-40 disabled:pointer-events-none active:scale-[0.98]",
+        sizeStyles[size],
+        variantStyles[variant],
+        fullWidth ? "w-full" : "",
+        className || "",
+      ].join(" ")}
       disabled={disabled || isLoading}
       {...props}
     >
-      {isLoading && (
-        <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-      )}
+      {isLoading && <span className="btn-spinner" />}
       {icon && !isLoading && icon}
       {children}
     </button>

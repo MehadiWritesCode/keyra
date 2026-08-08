@@ -1,4 +1,4 @@
-import argon2 from "argon2-browser";
+import { argon2id } from "hash-wasm";
 
 export interface DerivedKeyResult {
   rawKey: Uint8Array;
@@ -25,18 +25,18 @@ export async function deriveMasterKey(
   masterPassword: string,
   salt: Uint8Array,
 ): Promise<DerivedKeyResult> {
-  const result = await argon2.hash({
-    pass: masterPassword,
+  const hash = await argon2id({
+    password: masterPassword,
     salt,
-    type: argon2.ArgonType.Argon2id,
-    hashLen: 32,
-    time: 3,
-    mem: 65536,
     parallelism: 1,
+    iterations: 3,
+    memorySize: 65536,
+    hashLength: 32,
+    outputType: "binary",
   });
 
   return {
-    rawKey: result.hash,
+    rawKey: hash as Uint8Array,
     saltBase64: uint8ToBase64(salt),
   };
 }

@@ -1,0 +1,104 @@
+"use client";
+
+import { Moon, Sun, LogOut, Settings, ShieldCheck, X } from "lucide-react";
+import { useTheme } from "../theme/ThemeProvider";
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  onLogout: () => void;
+}
+
+export function MenuSheet({ open, onClose, onLogout }: Props) {
+  const { theme, toggleTheme } = useTheme();
+  if (!open) return null;
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40 bg-black/40 fade-in"
+        onClick={onClose}
+      />
+      <div
+        className={[
+          "fixed z-50 bg-white dark:bg-slate-900",
+          "inset-x-0 bottom-0 rounded-t-2xl slide-in-up",
+          "sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-16 sm:w-72",
+          "sm:rounded-lg sm:border sm:border-slate-200 sm:dark:border-slate-700 sm:shadow-lg",
+          "pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+        ].join(" ")}
+      >
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 sm:hidden">
+          <span className="text-xs font-medium text-slate-400 tracking-wide uppercase">
+            Menu
+          </span>
+          <button
+            onClick={onClose}
+            className="p-1.5 -mr-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-2 py-2">
+          <button
+            onClick={toggleTheme}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <span className="flex items-center gap-3 text-sm text-slate-900 dark:text-white">
+              {theme === "dark" ? (
+                <Moon className="w-4 h-4 text-accent-500" />
+              ) : (
+                <Sun className="w-4 h-4 text-accent-500" />
+              )}
+              Theme
+            </span>
+            <span className="flex items-center rounded-full border border-slate-300 dark:border-slate-600 p-0.5 gap-0.5">
+              <span
+                className={`px-2.5 py-1 rounded-full text-[0.7rem] font-medium transition-colors ${
+                  theme === "dark"
+                    ? "bg-accent-500 text-white"
+                    : "text-slate-400"
+                }`}
+              >
+                Dark
+              </span>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[0.7rem] font-medium transition-colors ${
+                  theme === "light"
+                    ? "bg-accent-500 text-white"
+                    : "text-slate-400"
+                }`}
+              >
+                Light
+              </span>
+            </span>
+          </button>
+
+          <div className="divider mx-3.5 my-1" />
+
+          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm text-slate-900 dark:text-white">
+            <Settings className="w-4 h-4 text-slate-400" />
+            Settings
+          </button>
+
+          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm text-slate-900 dark:text-white">
+            <ShieldCheck className="w-4 h-4 text-slate-400" />
+            Security check
+          </button>
+
+          <div className="divider mx-3.5 my-1" />
+
+          <button
+            onClick={onLogout}
+            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-sm text-red-600 dark:text-red-400"
+          >
+            <LogOut className="w-4 h-4" />
+            Log out
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

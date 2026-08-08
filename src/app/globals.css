@@ -64,6 +64,17 @@
   --color-amber-700: #b45309;
   --color-amber-800: #92400e;
   --color-amber-900: #78350f;
+  /* ---------- Color: Accent (custom, not default blue-500) ---------- */
+  --color-accent-50: #fff7ed;
+  --color-accent-100: #ffedd5;
+  --color-accent-200: #fed7aa;
+  --color-accent-300: #fdba74;
+  --color-accent-400: #fb923c;
+  --color-accent-500: #ea7c1f;
+  --color-accent-600: #c8620f;
+  --color-accent-700: #9a4b0c;
+  --color-accent-800: #7c3d0f;
+  --color-accent-900: #653410;
 
   /* ---------- Typography ---------- */
   --font-sans: "Inter", system-ui, sans-serif;
@@ -234,7 +245,7 @@ body {
   }
 
   .container-lg {
-    @apply w-full max-w-7xl mx-auto px-4 md:px-8;
+    @apply w-full max-w-7xl mx-auto px-0 sm:px-6 md:px-8;
   }
 
   .grid-vault-items {
