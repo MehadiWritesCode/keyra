@@ -26,7 +26,7 @@ export function VaultGate({ children }: VaultGateProps) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
         <p className="text-slate-600 dark:text-slate-400">
-          সেশন পাওয়া যায়নি — আবার লগইন করুন
+          Login Failed. Try again !
         </p>
       </div>
     );

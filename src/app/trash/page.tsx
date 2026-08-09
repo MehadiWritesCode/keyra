@@ -14,6 +14,11 @@ import {
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { useVault, type VaultItem } from "@/hooks/useVault";
 
+// Skip static prerendering for this route. It's entirely client-state driven
+// (vault items, IndexedDB cache) so there's nothing meaningful to prerender,
+// and prerendering was what triggered the "indexedDB is not defined" build error.
+export const dynamic = "force-dynamic";
+
 // ---------------------------------------------------------------------------
 // Confirm modal (empty trash / permanently delete one item)
 // ---------------------------------------------------------------------------

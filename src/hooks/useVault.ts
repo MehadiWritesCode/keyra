@@ -6,6 +6,15 @@ import { useVaultStore } from "@/store/vaultStore";
 import { encryptData } from "@/lib/crypto/encrypt";
 import { decryptData } from "@/lib/crypto/decrypt";
 import { encryptFile, decryptFile } from "@/lib/crypto/encryptFile";
+import {
+  cacheVaultItems,
+  getCachedVaultItems,
+  cacheFolders,
+  getCachedFolders,
+  queuePendingChange,
+  getPendingChanges,
+  clearPendingChange,
+} from "@/lib/offline/db";
 import type {
   DecryptedVaultItem,
   VaultItemRow,
@@ -42,9 +51,27 @@ export function useVault() {
   const [loading, setLoading] = useState(true);
   const [trashLoading, setTrashLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   const vaultKey = useVaultStore((s) => s.vaultKey);
   const supabase = createClient();
+
+  useEffect(() => {
+    const goOnline = () => {
+      setIsOffline(false);
+      syncPendingChanges();
+    };
+    const goOffline = () => setIsOffline(true);
+
+    setIsOffline(!navigator.onLine);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaultKey]);
 
   const fetchItems = useCallback(async () => {
     if (!vaultKey) return;
@@ -53,34 +80,68 @@ export function useVault() {
     setError(null);
 
     try {
-      const { data, error: dbError } = await supabase
-        .from("vault_items")
-        .select("*")
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false });
+      if (navigator.onLine) {
+        const { data, error: dbError } = await supabase
+          .from("vault_items")
+          .select("*")
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false });
 
-      if (dbError) throw dbError;
+        if (dbError) throw dbError;
 
-      const decrypted = await Promise.all(
-        (data as VaultItemRow[]).map(async (row) => {
-          const payload = await decryptData<VaultItemInput>(vaultKey, {
-            ciphertext: row.encrypted_data,
-            iv: row.iv,
-          });
-          return {
-            id: row.id,
-            ...payload,
-            favorite: row.favorite,
-            folderId: row.folder_id ?? null,
-            createdAt: row.created_at,
-          } satisfies VaultItem;
-        }),
-      );
+        // raw encrypted rows local-e cache kore rakhchi offline access-er jonno
+        await cacheVaultItems(data as VaultItemRow[]);
 
-      setItems(decrypted);
+        const decrypted = await Promise.all(
+          (data as VaultItemRow[]).map(async (row) => {
+            const payload = await decryptData<VaultItemInput>(vaultKey, {
+              ciphertext: row.encrypted_data,
+              iv: row.iv,
+            });
+            return {
+              id: row.id,
+              ...payload,
+              favorite: row.favorite,
+              folderId: row.folder_id ?? null,
+              createdAt: row.created_at,
+            } satisfies VaultItem;
+          }),
+        );
+
+        setItems(decrypted);
+      } else {
+        throw new Error("offline");
+      }
     } catch (err) {
-      console.error(err);
-      setError("Failed to load vault items");
+      // network fail hole ba sotti offline hole cached data theke dekhabo
+      try {
+        const cachedRows = await getCachedVaultItems();
+        const decrypted = await Promise.all(
+          cachedRows.map(async (row) => {
+            const payload = await decryptData<VaultItemInput>(vaultKey, {
+              ciphertext: row.encrypted_data,
+              iv: row.iv,
+            });
+            return {
+              id: row.id,
+              ...payload,
+              favorite: row.favorite,
+              folderId: row.folder_id ?? null,
+              createdAt: row.created_at,
+            } satisfies VaultItem;
+          }),
+        );
+        setItems(decrypted);
+        if (!navigator.onLine) {
+          setError(null);
+        } else {
+          console.error(err);
+          setError("Failed to load vault items");
+        }
+      } catch (cacheErr) {
+        console.error(cacheErr);
+        setError("Failed to load vault items");
+      }
     } finally {
       setLoading(false);
     }
@@ -90,36 +151,64 @@ export function useVault() {
     if (!vaultKey) return;
 
     try {
-      const { data, error: dbError } = await supabase
-        .from("folders")
-        .select("*")
-        .is("deleted_at", null)
-        .order("created_at", { ascending: true });
+      if (navigator.onLine) {
+        const { data, error: dbError } = await supabase
+          .from("folders")
+          .select("*")
+          .is("deleted_at", null)
+          .order("created_at", { ascending: true });
 
-      if (dbError) throw dbError;
+        if (dbError) throw dbError;
 
-      const decrypted = await Promise.all(
-        (data as FolderRow[]).map(async (row) => {
-          const payload = await decryptData<{ name: string }>(vaultKey, {
-            ciphertext: row.encrypted_name,
-            iv: row.iv,
-          });
-          return {
-            id: row.id,
-            name: payload.name,
-            createdAt: row.created_at,
-          } satisfies VaultFolder;
-        }),
-      );
+        await cacheFolders(data as FolderRow[]);
 
-      setFolders(decrypted);
+        const decrypted = await Promise.all(
+          (data as FolderRow[]).map(async (row) => {
+            const payload = await decryptData<{ name: string }>(vaultKey, {
+              ciphertext: row.encrypted_name,
+              iv: row.iv,
+            });
+            return {
+              id: row.id,
+              name: payload.name,
+              createdAt: row.created_at,
+            } satisfies VaultFolder;
+          }),
+        );
+
+        setFolders(decrypted);
+      } else {
+        throw new Error("offline");
+      }
     } catch (err) {
-      console.error(err);
-      setError("Failed to load folders");
+      try {
+        const cachedRows = await getCachedFolders();
+        const decrypted = await Promise.all(
+          cachedRows.map(async (row) => {
+            const payload = await decryptData<{ name: string }>(vaultKey, {
+              ciphertext: row.encrypted_name,
+              iv: row.iv,
+            });
+            return {
+              id: row.id,
+              name: payload.name,
+              createdAt: row.created_at,
+            } satisfies VaultFolder;
+          }),
+        );
+        setFolders(decrypted);
+        if (navigator.onLine) {
+          console.error(err);
+          setError("Failed to load folders");
+        }
+      } catch (cacheErr) {
+        console.error(cacheErr);
+        setError("Failed to load folders");
+      }
     }
   }, [vaultKey]);
 
-  // ---- Trash ----
+  // ---- Trash (offline support lagbe na, trash view-e online thakteo hobe) ----
 
   const fetchTrashedItems = useCallback(async () => {
     if (!vaultKey) return;
@@ -201,16 +290,85 @@ export function useVault() {
     fetchFolders();
   }, [fetchItems, fetchFolders]);
 
+  // ---- Offline sync ----
+
+  const syncPendingChanges = useCallback(async () => {
+    if (!navigator.onLine || !vaultKey) return;
+
+    const pending = await getPendingChanges();
+    for (const change of pending) {
+      try {
+        if (change.type === "addItem") {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) continue;
+
+          const { error: dbError } = await supabase.from("vault_items").insert({
+            user_id: user.id,
+            encrypted_data: change.payload.ciphertext,
+            iv: change.payload.iv,
+            folder_id: change.folderId ?? null,
+          });
+          if (dbError) throw dbError;
+        } else if (change.type === "updateItem") {
+          const { error: dbError } = await supabase
+            .from("vault_items")
+            .update({
+              encrypted_data: change.payload.ciphertext,
+              iv: change.payload.iv,
+            })
+            .eq("id", change.itemId);
+          if (dbError) throw dbError;
+        } else if (change.type === "deleteItem") {
+          const { error: dbError } = await supabase
+            .from("vault_items")
+            .update({ deleted_at: new Date().toISOString() })
+            .eq("id", change.itemId);
+          if (dbError) throw dbError;
+        }
+        await clearPendingChange(change.id);
+      } catch (err) {
+        console.error("Sync failed for change:", change.id, err);
+      }
+    }
+
+    await fetchItems();
+    await fetchFolders();
+  }, [vaultKey, fetchItems, fetchFolders]);
+
   const addItem = useCallback(
     async (item: VaultItemInput, folderId: string | null = null) => {
       if (!vaultKey) throw new Error("Vault is locked");
+
+      const encrypted = await encryptData(vaultKey, item);
+
+      if (!navigator.onLine) {
+        // offline hole local queue-te rekhe optimistic UI update
+        const tempId = crypto.randomUUID();
+        await queuePendingChange({
+          id: crypto.randomUUID(),
+          type: "addItem",
+          payload: encrypted,
+          folderId,
+        });
+        setItems((prev) => [
+          {
+            id: tempId,
+            ...item,
+            favorite: false,
+            folderId,
+            createdAt: new Date().toISOString(),
+          } as VaultItem,
+          ...prev,
+        ]);
+        return;
+      }
 
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
-
-      const encrypted = await encryptData(vaultKey, item);
 
       const { error: dbError } = await supabase.from("vault_items").insert({
         user_id: user.id,
@@ -231,6 +389,19 @@ export function useVault() {
 
       const encrypted = await encryptData(vaultKey, item);
 
+      if (!navigator.onLine) {
+        await queuePendingChange({
+          id: crypto.randomUUID(),
+          type: "updateItem",
+          itemId: id,
+          payload: encrypted,
+        });
+        setItems((prev) =>
+          prev.map((i) => (i.id === id ? { ...i, ...item } : i)),
+        );
+        return;
+      }
+
       const { error: dbError } = await supabase
         .from("vault_items")
         .update({ encrypted_data: encrypted.ciphertext, iv: encrypted.iv })
@@ -247,6 +418,15 @@ export function useVault() {
       const prevItems = items;
       setItems((prev) => prev.filter((i) => i.id !== id));
 
+      if (!navigator.onLine) {
+        await queuePendingChange({
+          id: crypto.randomUUID(),
+          type: "deleteItem",
+          itemId: id,
+        });
+        return;
+      }
+
       const { error: dbError } = await supabase
         .from("vault_items")
         .update({ deleted_at: new Date().toISOString() })
@@ -262,6 +442,12 @@ export function useVault() {
 
   const toggleFavorite = useCallback(async (id: string, favorite: boolean) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, favorite } : i)));
+
+    if (!navigator.onLine) {
+      // offline hole shudhu local state update thakbe, next online sync-e reconcile hobe na
+      // (favorite ekta chhoto field, tai eta best-effort — chaile alada pendingChange type banano jay)
+      return;
+    }
 
     const { error: dbError } = await supabase
       .from("vault_items")
@@ -285,6 +471,8 @@ export function useVault() {
         prev.map((i) => (i.id === itemId ? { ...i, folderId } : i)),
       );
 
+      if (!navigator.onLine) return;
+
       const { error: dbError } = await supabase
         .from("vault_items")
         .update({ folder_id: folderId })
@@ -301,6 +489,8 @@ export function useVault() {
   const addFolder = useCallback(
     async (name: string) => {
       if (!vaultKey) throw new Error("Vault is locked");
+      if (!navigator.onLine)
+        throw new Error("Folders can't be created offline yet");
 
       const {
         data: { user },
@@ -324,6 +514,8 @@ export function useVault() {
   const renameFolder = useCallback(
     async (id: string, name: string) => {
       if (!vaultKey) throw new Error("Vault is locked");
+      if (!navigator.onLine)
+        throw new Error("Folders can't be renamed offline yet");
 
       const encrypted = await encryptData(vaultKey, { name });
 
@@ -356,7 +548,7 @@ export function useVault() {
     );
   }, []);
 
-  // ---- Attachments ----
+  // ---- Attachments (offline unsupported — file upload/download-er jonno network lagbei) ----
 
   const uploadAttachment = useCallback(
     async (
@@ -365,6 +557,8 @@ export function useVault() {
       onProgress?: (pct: number) => void,
     ): Promise<VaultAttachment> => {
       if (!vaultKey) throw new Error("Vault is locked");
+      if (!navigator.onLine)
+        throw new Error("Attachments require an internet connection");
 
       const {
         data: { user },
@@ -406,6 +600,8 @@ export function useVault() {
   const downloadAttachment = useCallback(
     async (attachment: VaultAttachment): Promise<Blob> => {
       if (!vaultKey) throw new Error("Vault is locked");
+      if (!navigator.onLine)
+        throw new Error("Attachments require an internet connection");
 
       const { data, error: downloadError } = await supabase.storage
         .from("vault-attachments")
@@ -437,6 +633,7 @@ export function useVault() {
     folders,
     loading,
     error,
+    isOffline,
     addItem,
     updateItem,
     deleteItem,
@@ -455,5 +652,6 @@ export function useVault() {
     uploadAttachment,
     downloadAttachment,
     deleteAttachment,
+    syncPendingChanges,
   };
 }
