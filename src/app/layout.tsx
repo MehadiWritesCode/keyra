@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { AuthRefreshListener } from "@/components/auth/AuthRefreshListener";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -36,7 +37,10 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white transition-colors duration-200">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <AuthRefreshListener />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

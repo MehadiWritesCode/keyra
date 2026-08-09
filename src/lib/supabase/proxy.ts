@@ -1,8 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+async function getUserWithTimeout(
+  supabase: ReturnType<typeof createServerClient>,
+  timeoutMs: number,
+) {
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("auth-check-timeout")), timeoutMs),
+  );
+  return Promise.race([supabase.auth.getUser(), timeoutPromise]);
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+
+  // Lightweight fast-path: if there's no Supabase auth cookie at all,
+  // skip the network call entirely for public/auth routes.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -25,31 +41,59 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  let user = null;
-
-  try {
-    const {
-      data: { user: fetchedUser },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error) {
-      console.error("Auth error in middleware:", error.message);
-    } else {
-      user = fetchedUser;
-    }
-  } catch (err) {
-    console.error("Unexpected middleware auth error:", err);
-  }
-
   const isDashboardRoute = request.nextUrl.pathname.startsWith("/dashboard");
   const isAuthRoute =
     request.nextUrl.pathname.startsWith("/login") ||
     request.nextUrl.pathname.startsWith("/register");
 
+  // No cookie + hitting a public/auth route: no need to call Supabase at all.
+  if (!hasAuthCookie && !isDashboardRoute) {
+    return supabaseResponse;
+  }
+
+  let user = null;
+  let networkFailed = false;
+
+  try {
+    const {
+      data: { user: fetchedUser },
+      error,
+    } = await getUserWithTimeout(supabase, 5000);
+
+    if (error) {
+      console.error("Auth error in proxy:", error.message);
+    } else {
+      user = fetchedUser;
+    }
+  } catch (err) {
+    console.error("Proxy auth check failed, retrying once:", err);
+    // One retry — mobile networks often succeed on the second try
+    // right after resuming from background.
+    try {
+      const {
+        data: { user: retriedUser },
+        error: retryError,
+      } = await getUserWithTimeout(supabase, 4000);
+
+      if (retryError) {
+        console.error("Auth error on retry:", retryError.message);
+      } else {
+        user = retriedUser;
+      }
+    } catch (retryErr) {
+      console.error("Proxy auth retry also failed:", retryErr);
+      networkFailed = true;
+    }
+  }
+
   if (!user && isDashboardRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    if (networkFailed) {
+      url.searchParams.set("reason", "session-check-failed");
+    } else {
+      url.searchParams.set("reason", "session-expired");
+    }
     return NextResponse.redirect(url);
   }
 
