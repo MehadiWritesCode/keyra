@@ -6,10 +6,16 @@ A personal, zero-knowledge password manager built with Next.js and Supabase — 
 
 - 🔐 **Zero-knowledge encryption** — your master password never leaves your browser
 - 🔑 **Google Sign-In** for authentication, separate master password for vault encryption
-- 🛡️ **AES-256-GCM** encryption for all vault data
-- 🧂 **Argon2id** key derivation (industry-standard, GPU-resistant)
+- 🛡️ **AES-256-GCM** encryption for all vault data (items, folder names, and attachments)
+- 🧂 **WASM-based key derivation** for deriving your encryption key from your master password
+- 📁 **Folders** to organize vault items
+- 📎 **Encrypted file attachments**, stored in Supabase Storage
+- 🗑️ **Trash** — soft-delete with restore, permanent delete, and empty trash
+- 📤 **Vault export** to JSON backup (import from Chrome/Bitwarden/LastPass in progress)
+- 📶 **Offline support** — cached vault data via IndexedDB, with a pending-change queue that syncs once you're back online
+- 📱 **Installable PWA** with offline app-shell caching (via Serwist)
 - ☁️ **Supabase** backend with Row Level Security (RLS)
-- ⚡ Built with **Next.js 14** (App Router) + TypeScript + Tailwind CSS
+- ⚡ Built with **Next.js 16** (App Router, Turbopack) + TypeScript + Tailwind CSS 4
 
 ## How it works
 
@@ -22,31 +28,42 @@ The server and database only ever see encrypted blobs. Even Supabase's admins ca
 
 ## Tech stack
 
-| Layer          | Technology                                           |
-| -------------- | ---------------------------------------------------- |
-| Frontend       | Next.js 14 (App Router), TypeScript, Tailwind CSS    |
-| Auth           | Supabase Auth (Google OAuth)                         |
-| Database       | Supabase (PostgreSQL) with Row Level Security        |
-| Encryption     | Web Crypto API (AES-256-GCM)                         |
-| Key derivation | Argon2id (`argon2-browser`)                          |
-| State          | Zustand (in-memory only — vault key never persisted) |
+| Layer          | Technology                                                     |
+| -------------- | -------------------------------------------------------------- |
+| Frontend       | Next.js 16 (App Router, Turbopack), TypeScript, Tailwind CSS 4 |
+| Auth           | Supabase Auth (Google OAuth)                                   |
+| Database       | Supabase (PostgreSQL) with Row Level Security                  |
+| File storage   | Supabase Storage (encrypted attachments)                       |
+| Encryption     | Web Crypto API (AES-256-GCM)                                   |
+| Key derivation | `hash-wasm`                                                    |
+| Offline cache  | IndexedDB (`idb`)                                              |
+| PWA / SW       | Serwist (`@serwist/next`)                                      |
+| State          | Zustand (in-memory only — vault key never persisted)           |
+| Validation     | Zod                                                            |
 
 ## Project structure
 
 ```
 src/
 ├── app/
-│   ├── (auth)/login/          # Google sign-in
-│   ├── (dashboard)/vault/     # Main vault UI
-│   └── auth/callback/         # OAuth callback handler
+│   ├── login/                 # Google sign-in
+│   ├── dashboard/
+│   │   ├── settings/          # Account, vault export, danger zone
+│   │   └── ...                # Main vault UI
+│   ├── trash/                 # Deleted items — restore or delete forever
+│   ├── auth/callback/         # OAuth callback handler
+│   ├── manifest.ts            # PWA manifest
+│   └── sw.ts                  # Service worker (Serwist)
 ├── components/
-│   ├── auth/                  # Master password setup/unlock
-│   └── vault/                 # Vault item UI
+│   ├── auth/                  # Master password setup/unlock, VaultGate
+│   ├── layouts/                # DashboardLayout, AuthLayout
+│   └── ui/                    # Shared UI primitives
 ├── lib/
-│   ├── crypto/                # deriveKey, encrypt, decrypt
-│   └── supabase/              # Supabase client setup
-├── store/                     # Zustand vault store
-├── hooks/                     # useAuth, useVault
+│   ├── crypto/                 # deriveKey, encrypt, decrypt, encryptFile/decryptFile
+│   ├── offline/                 # IndexedDB cache + pending-change queue (db.ts)
+│   └── supabase/                # Supabase client setup
+├── store/                     # Zustand vault store (vault key, unlock state)
+├── hooks/                     # useVault, useProfile
 └── types/                     # TypeScript types
 
 supabase/
@@ -68,6 +85,7 @@ npm install
 1. Create a project at [supabase.com](https://supabase.com)
 2. Run the SQL migration in `supabase/migrations/0001_init.sql` via the SQL Editor
 3. Enable Google OAuth under **Authentication → Providers → Google**
+4. Create a `vault-attachments` storage bucket for encrypted file uploads
 
 ### 3. Configure environment variables
 
@@ -86,14 +104,24 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+> **Note:** the service worker (offline app-shell caching) is disabled in development and only runs in production builds. To test offline/PWA behavior locally, run:
+>
+> ```bash
+> npm run build
+> npm start
+> ```
+
+## Offline behavior
+
+- While online, vault items and folders are cached in IndexedDB after every successful fetch.
+- Going offline switches Keyra to reading from that cache automatically — no vault data is lost, but attachments, folder creation/renaming, and trash actions require a connection.
+- Changes made while offline (add/update/delete of vault items) are queued locally and synced back to Supabase automatically once the connection is restored.
+- The installable PWA additionally caches the app shell itself (via a Serwist-managed service worker), so the app can still open — not just show cached data — while fully offline.
+
 ## Security model
 
 - Master password is **never** sent to the server, in any form
 - Vault encryption key is generated randomly, then wrapped (encrypted) with a key derived from your master password
-- All vault items are encrypted client-side with AES-256-GCM before being stored
+- All vault items, folder names, and file attachments are encrypted client-side with AES-256-GCM before being stored
 - Row Level Security ensures each user can only access their own data
 - A wrong master password fails decryption silently — no separate "check password" API call is needed
-
-## License
-
-MIT
