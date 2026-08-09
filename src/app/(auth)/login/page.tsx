@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { Mail, KeyRound } from "lucide-react";
 import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
@@ -68,16 +68,14 @@ function LoginForm() {
         </p>
       </div>
 
-      {/* Footer Link */}
-      <p className="text-center text-sm text-slate-500 dark:text-slate-400">
-        No account?{" "}
-        <Link
-          href="/register"
-          className="font-medium text-slate-900 dark:text-white hover:underline"
-        >
-          Create one now
-        </Link>
-      </p>
+      {/* Footer Link — Password Generator */}
+      <Link
+        href="/generator"
+        className="flex items-center justify-center gap-2 text-sm font-medium text-slate-900 dark:text-white hover:underline"
+      >
+        <KeyRound className="w-4 h-4" />
+        Try the Password Generator
+      </Link>
     </AuthLayout>
   );
 }

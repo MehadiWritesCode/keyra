@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
+import { LogOut } from "lucide-react";
 
 interface Props {
   title: string;
   subtitle?: string;
   children: ReactNode;
+  onLogout?: () => void;
 }
 
 // JS-based breakpoint check — avoids relying on Tailwind's `sm:` media
@@ -27,7 +29,7 @@ function useIsMobile(breakpointPx = 640) {
   return isMobile;
 }
 
-export function AuthLayout({ title, subtitle, children }: Props) {
+export function AuthLayout({ title, subtitle, children, onLogout }: Props) {
   const isMobile = useIsMobile();
 
   return (
@@ -52,7 +54,12 @@ export function AuthLayout({ title, subtitle, children }: Props) {
       )}
 
       {/* Top nav */}
-      <header className="relative z-10 px-6 py-5 flex items-center justify-between">
+      <header
+        className={[
+          "relative z-10 py-5 flex items-center justify-between",
+          isMobile ? "px-4" : "px-6",
+        ].join(" ")}
+      >
         <div className="flex items-center gap-2">
           <Image
             src="/icons/logo.svg"
@@ -65,16 +72,26 @@ export function AuthLayout({ title, subtitle, children }: Props) {
             Keyra
           </span>
         </div>
+
+        {onLogout && (
+          <button
+            onClick={onLogout}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            {!isMobile && "Log out"}
+          </button>
+        )}
       </header>
 
       {/* Main content */}
       <div
         className={[
           "relative z-10 flex-1 flex flex-col items-center justify-center",
-          isMobile ? "px-5 py-6" : "px-6 py-10",
+          isMobile ? "px-4 py-6" : "px-6 py-10",
         ].join(" ")}
       >
-        <div className="w-full max-w-sm">
+        <div className={isMobile ? "w-full" : "w-full max-w-sm"}>
           <div
             className={
               isMobile
@@ -116,7 +133,12 @@ export function AuthLayout({ title, subtitle, children }: Props) {
       </div>
 
       {/* Footer */}
-      <footer className="relative z-10 px-6 py-6 text-center">
+      <footer
+        className={[
+          "relative z-10 py-6 text-center",
+          isMobile ? "px-4" : "px-6",
+        ].join(" ")}
+      >
         <p className="text-[0.75rem] text-slate-400">
           Design &amp; development by{" "}
           <span className="text-slate-600 dark:text-slate-300 font-medium">
