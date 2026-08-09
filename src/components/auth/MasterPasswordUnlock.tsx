@@ -13,6 +13,7 @@ import type { Profile, VaultKeyPayload } from "@/types/vault";
 import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 interface Props {
   profile: Profile;
@@ -28,7 +29,7 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const setVaultKey = useVaultStore((s) => s.setVaultKey);
-
+  const router = useRouter();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -60,7 +61,7 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
     setLoggingOut(true);
     const supabase = createClient();
     await supabase.auth.signOut();
-    window.location.href = "/login";
+    router.replace("/login");
   };
 
   return (
