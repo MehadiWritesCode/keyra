@@ -1,5 +1,8 @@
 # Keyra
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit-brightgreen)](https://your-live-demo-url.com)
+
 A personal, zero-knowledge password manager built with Next.js and Supabase — inspired by Bitwarden's architecture.
 
 ## Features
@@ -39,7 +42,7 @@ The server and database only ever see encrypted blobs. Even Supabase's admins ca
 | Offline cache  | IndexedDB (`idb`)                                              |
 | PWA / SW       | Serwist (`@serwist/next`)                                      |
 | State          | Zustand (in-memory only — vault key never persisted)           |
-| Validation     | Zod                                                            |
+| Validation     | Zod                                                             |
 
 ## Project structure
 
@@ -125,3 +128,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - All vault items, folder names, and file attachments are encrypted client-side with AES-256-GCM before being stored
 - Row Level Security ensures each user can only access their own data
 - A wrong master password fails decryption silently — no separate "check password" API call is needed
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 — see the [LICENSE](./LICENSE) file for details.
