@@ -14,6 +14,5 @@ export async function GET(request: Request) {
     }
   }
 
-  // code invalid বা exchange fail — login এ ফেরত পাঠাও, error flag সহ
   return NextResponse.redirect(`${origin}/login?error=auth_failed`);
 }

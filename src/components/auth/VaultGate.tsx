@@ -11,7 +11,8 @@ interface VaultGateProps {
 }
 
 export function VaultGate({ children }: VaultGateProps) {
-  const { profile, loading, needsSetup, refetch } = useProfile();
+  const { profile, loading, error, isOffline, needsSetup, refetch } =
+    useProfile();
   const isUnlocked = useVaultStore((s) => s.isUnlocked);
 
   if (loading) {
@@ -25,14 +26,42 @@ export function VaultGate({ children }: VaultGateProps) {
   if (!profile) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
-        <p className="text-slate-600 dark:text-slate-400">
-          Login Failed. Try again !
-        </p>
+        <div className="text-center max-w-sm">
+          <p className="text-slate-600 dark:text-slate-400">
+            {error ?? "Couldn't load your profile. Please sign in again."}
+          </p>
+          <button
+            onClick={refetch}
+            className="mt-4 text-sm font-medium text-blue-600 hover:underline"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
 
+  // Setting up the vault for the first time requires a live connection
+  // (writing the salt/encrypted key to the server) — can't be done offline.
   if (needsSetup) {
+    if (isOffline) {
+      return (
+        <div className="flex min-h-screen items-center justify-center px-4">
+          <div className="text-center max-w-sm">
+            <p className="text-slate-600 dark:text-slate-400">
+              You&apos;re offline. Vault setup needs an internet connection —
+              reconnect and try again.
+            </p>
+            <button
+              onClick={refetch}
+              className="mt-4 text-sm font-medium text-blue-600 hover:underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <MasterPasswordSetup
         userId={profile.id}
@@ -45,14 +74,30 @@ export function VaultGate({ children }: VaultGateProps) {
 
   if (!isUnlocked) {
     return (
-      <MasterPasswordUnlock
-        profile={profile}
-        onComplete={() => {
-          refetch();
-        }}
-      />
+      <>
+        {isOffline && (
+          <div className="fixed top-0 inset-x-0 z-50 bg-amber-500 text-white text-xs font-medium text-center py-1.5">
+            You&apos;re offline — showing your saved profile.
+          </div>
+        )}
+        <MasterPasswordUnlock
+          profile={profile}
+          onComplete={() => {
+            refetch();
+          }}
+        />
+      </>
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {isOffline && (
+        <div className="fixed top-0 inset-x-0 z-50 bg-amber-500 text-white text-xs font-medium text-center py-1.5">
+          You&apos;re offline — changes may not sync until you reconnect.
+        </div>
+      )}
+      {children}
+    </>
+  );
 }
