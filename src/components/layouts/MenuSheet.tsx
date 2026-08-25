@@ -114,10 +114,14 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
             Password generator
           </Link>
 
-          <button className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors text-sm text-slate-900 dark:text-white">
+          <Link
+            href={"/dashboard/security"}
+            onClick={onClose}
+            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors text-sm text-slate-900 dark:text-white"
+          >
             <ShieldCheck className="w-4 h-4 text-slate-400" />
             Security check
-          </button>
+          </Link>
 
           <div className="divider mx-3.5 my-1" />
 
