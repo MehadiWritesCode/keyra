@@ -56,23 +56,6 @@ export function useVault() {
   const vaultKey = useVaultStore((s) => s.vaultKey);
   const supabase = createClient();
 
-  useEffect(() => {
-    const goOnline = () => {
-      setIsOffline(false);
-      syncPendingChanges();
-    };
-    const goOffline = () => setIsOffline(true);
-
-    setIsOffline(!navigator.onLine);
-    window.addEventListener("online", goOnline);
-    window.addEventListener("offline", goOffline);
-    return () => {
-      window.removeEventListener("online", goOnline);
-      window.removeEventListener("offline", goOffline);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vaultKey]);
-
   const fetchItems = useCallback(async () => {
     if (!vaultKey) return;
 
@@ -336,6 +319,25 @@ export function useVault() {
     await fetchItems();
     await fetchFolders();
   }, [vaultKey, fetchItems, fetchFolders]);
+
+  // Listens for the browser coming back online and flushes any changes
+  // that were queued while offline. Placed after syncPendingChanges is
+  // declared above so it's not referenced before its declaration.
+  useEffect(() => {
+    const goOnline = () => {
+      setIsOffline(false);
+      syncPendingChanges();
+    };
+    const goOffline = () => setIsOffline(true);
+
+    setIsOffline(!navigator.onLine);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [syncPendingChanges]);
 
   const addItem = useCallback(
     async (item: VaultItemInput, folderId: string | null = null) => {
@@ -628,6 +630,45 @@ export function useVault() {
     if (deleteError) throw deleteError;
   }, []);
 
+  // Bulk-inserts a batch of parsed items in a single request (used by the
+  // "Import passwords" flow) instead of calling addItem() in a loop, which
+  // would refetch the whole vault after every single row.
+  const importItems = useCallback(
+    async (newItems: VaultItemInput[]): Promise<number> => {
+      if (!vaultKey) throw new Error("Vault is locked");
+      if (newItems.length === 0) return 0;
+      if (!navigator.onLine) {
+        throw new Error("You need to be online to import passwords.");
+      }
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const rows = await Promise.all(
+        newItems.map(async (item) => {
+          const encrypted = await encryptData(vaultKey, item);
+          return {
+            user_id: user.id,
+            encrypted_data: encrypted.ciphertext,
+            iv: encrypted.iv,
+            folder_id: null,
+          };
+        }),
+      );
+
+      const { error: dbError } = await supabase
+        .from("vault_items")
+        .insert(rows);
+      if (dbError) throw dbError;
+
+      await fetchItems();
+      return rows.length;
+    },
+    [vaultKey, fetchItems],
+  );
+
   return {
     items,
     folders,
@@ -653,5 +694,6 @@ export function useVault() {
     downloadAttachment,
     deleteAttachment,
     syncPendingChanges,
+    importItems,
   };
 }

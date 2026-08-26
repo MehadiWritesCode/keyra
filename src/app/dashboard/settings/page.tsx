@@ -17,11 +17,17 @@ import {
   EyeOff,
   Loader2,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
-import { useVault } from "@/hooks/useVault";
+import { useVault, type VaultItemInput } from "@/hooks/useVault";
 import { useProfile } from "@/hooks/useProfile";
+import { useVaultStore } from "@/store/vaultStore";
+import type { Profile } from "@/types/vault";
+import { changeMasterPassword } from "@/lib/crypto/changeMasterPassword";
+import { clearVaultData, deleteAccount } from "@/lib/vault/danger-actions";
+import { parsePasswordExport } from "@/lib/import/parsePasswordExport";
 
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true);
@@ -204,7 +210,13 @@ function PasswordField({
 // ---------------------------------------------------------------------------
 // Change master password modal
 // ---------------------------------------------------------------------------
-function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+function ChangePasswordModal({
+  profile,
+  onClose,
+}: {
+  profile: Profile;
+  onClose: () => void;
+}) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -212,16 +224,19 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  const canSubmit = current.length > 0 && next.length >= 8 && next === confirm;
+  const setVaultKey = useVaultStore((s) => s.setVaultKey);
+
+  const canSubmit = current.length > 0 && next.length >= 12 && next === confirm;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSaving(true);
     setError(null);
     try {
-      // TODO: wire to real master-password-change flow.
-      // await changeMasterPassword(current, next);
-      await new Promise((r) => setTimeout(r, 700));
+      const vaultKey = await changeMasterPassword(profile, current, next);
+      // Keep the vault unlocked with the same underlying key, just
+      // re-wrapped under the new password — no need to force a re-login.
+      setVaultKey(vaultKey);
       setDone(true);
       setTimeout(onClose, 900);
     } catch (err) {
@@ -260,7 +275,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         <PasswordField
           value={next}
           onChange={setNext}
-          placeholder="New master password (min 8 characters)"
+          placeholder="New master password (min 12 characters)"
         />
         <PasswordField
           value={confirm}
@@ -397,9 +412,15 @@ export default function SettingsPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   // Real vault data — decrypted items/folders come straight out of this hook.
-  const { items, folders, loading: vaultLoading } = useVault();
+  const { items, folders, loading: vaultLoading, importItems } = useVault();
 
-  const { email, name, avatarUrl, loading: profileLoading } = useProfile();
+  const {
+    profile,
+    email,
+    name,
+    avatarUrl,
+    loading: profileLoading,
+  } = useProfile();
   const displayName = name || email?.split("@")[0] || "User";
   const displayEmail = email || "";
 
@@ -408,6 +429,14 @@ export default function SettingsPage() {
   >(null);
   const [exporting, setExporting] = useState(false);
   const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importState, setImportState] = useState<
+    "idle" | "parsing" | "importing" | "done" | "error"
+  >("idle");
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSummary, setImportSummary] = useState<{
+    imported: number;
+    skipped: number;
+  } | null>(null);
 
   const handleExport = async () => {
     if (vaultLoading) return;
@@ -456,23 +485,55 @@ export default function SettingsPage() {
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setImportFileName(file.name);
-    // TODO: parse file (CSV/JSON from Chrome, Bitwarden, LastPass, etc.)
-    // and call importPasswords(parsedItems)
+    // Reset the input immediately so re-selecting the same file re-fires
+    // onChange (browsers don't fire change events for an unchanged value).
     e.target.value = "";
+    if (!file) return;
+
+    setImportFileName(file.name);
+    setImportError(null);
+    setImportSummary(null);
+    setImportState("parsing");
+
+    try {
+      const text = await file.text();
+      const result = parsePasswordExport(file.name, text);
+
+      if (result.items.length === 0) {
+        setImportState("error");
+        setImportError(
+          "Couldn't find any importable items in that file. Make sure it's an unmodified export from Chrome, Bitwarden, LastPass, or Keyra.",
+        );
+        return;
+      }
+
+      setImportState("importing");
+      const imported = await importItems(result.items as VaultItemInput[]);
+      setImportSummary({ imported, skipped: result.skipped });
+      setImportState("done");
+    } catch (err) {
+      setImportState("error");
+      setImportError(
+        err instanceof Error ? err.message : "Couldn't read that file.",
+      );
+    }
   };
 
-  const handleClearVault = async (_password: string) => {
-    // TODO: verify password, then wipe vault items
-    // await clearVaultData(_password);
-    await new Promise((r) => setTimeout(r, 600));
+  const handleClearVault = async (password: string) => {
+    if (!profile)
+      throw new Error("Still loading your profile — try again in a moment.");
+    await clearVaultData(profile, password);
+    // The wipe happens directly against the database, bypassing useVault's
+    // local state — reload so every part of the UI reflects the now-empty
+    // vault instead of trying to patch state in three different places.
+    window.location.reload();
   };
 
-  const handleDeleteAccount = async (_password: string) => {
-    // TODO: verify password, then delete account + all data
-    // await deleteAccount(_password);
-    await new Promise((r) => setTimeout(r, 600));
+  const handleDeleteAccount = async (password: string) => {
+    if (!profile)
+      throw new Error("Still loading your profile — try again in a moment.");
+    await deleteAccount(profile, password);
+    router.push("/");
   };
 
   return (
@@ -554,11 +615,35 @@ export default function SettingsPage() {
                 icon={Upload}
                 label="Import passwords"
                 description={
-                  importFileName
-                    ? `Selected: ${importFileName}`
-                    : "From Chrome, Bitwarden, LastPass, or CSV"
+                  importState === "parsing"
+                    ? `Reading ${importFileName}…`
+                    : importState === "importing"
+                      ? `Importing into your vault…`
+                      : importState === "done" && importSummary
+                        ? `Imported ${importSummary.imported} item${
+                            importSummary.imported === 1 ? "" : "s"
+                          }${
+                            importSummary.skipped > 0
+                              ? ` · skipped ${importSummary.skipped}`
+                              : ""
+                          }`
+                        : importState === "error" && importError
+                          ? importError
+                          : "From Chrome, Bitwarden, LastPass, or CSV"
                 }
                 onClick={handleImportClick}
+                disabled={
+                  importState === "parsing" || importState === "importing"
+                }
+                trailing={
+                  importState === "parsing" || importState === "importing" ? (
+                    <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+                  ) : importState === "done" ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  ) : importState === "error" ? (
+                    <AlertCircle className="w-4 h-4 text-red-500" />
+                  ) : undefined
+                }
               />
               <SettingsRow
                 icon={Trash2}
@@ -621,8 +706,8 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {modal === "changePassword" && (
-        <ChangePasswordModal onClose={() => setModal(null)} />
+      {modal === "changePassword" && profile && (
+        <ChangePasswordModal profile={profile} onClose={() => setModal(null)} />
       )}
 
       {modal === "clearVault" && (
