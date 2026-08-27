@@ -67,7 +67,7 @@ export default function MasterPasswordSetup({ userId, onComplete }: Props) {
 
       if (dbError) throw dbError;
 
-      setVaultKey(vaultKey);
+      setVaultKey(vaultKey, vaultKeyRaw);
       onComplete();
     } catch (err) {
       console.error(err);

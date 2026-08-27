@@ -1,5 +1,6 @@
 import { openDB, type IDBPDatabase, DBSchema } from "idb";
 import type { VaultItemRow } from "@/types/vault";
+import type { EncryptedPayload } from "@/lib/crypto/encrypt";
 
 interface FolderRow {
   id: string;
@@ -7,6 +8,14 @@ interface FolderRow {
   iv: string;
   created_at: string;
   deleted_at: string | null;
+}
+
+export interface BiometricCredentialRow {
+  userId: string;
+  credentialId: string; // base64 — the WebAuthn credential's rawId
+  prfSalt: string; // base64 — fixed "first" input re-used on every unlock to get the same PRF secret
+  wrappedKey: EncryptedPayload; // vaultKeyRaw, AES-GCM wrapped under the PRF-derived key
+  createdAt: number;
 }
 
 type PendingChange =
@@ -28,13 +37,9 @@ interface KeyraDB extends DBSchema {
   vaultItems: { key: string; value: VaultItemRow };
   folders: { key: string; value: FolderRow };
   pendingChanges: { key: string; value: PendingChange };
+  biometricCredentials: { key: string; value: BiometricCredentialRow };
 }
 
-// IMPORTANT: do NOT call openDB() at module scope.
-// Next.js prerenders "use client" pages on the server during `next build`,
-// and `indexedDB` does not exist there. Initializing lazily (only when one
-// of the exported functions is actually invoked, and only in the browser)
-// avoids crashing the build.
 let dbPromise: Promise<IDBPDatabase<KeyraDB>> | null = null;
 
 function getDB(): Promise<IDBPDatabase<KeyraDB>> | null {
@@ -42,11 +47,21 @@ function getDB(): Promise<IDBPDatabase<KeyraDB>> | null {
     return null;
   }
   if (!dbPromise) {
-    dbPromise = openDB<KeyraDB>("keyra-offline", 1, {
+    dbPromise = openDB<KeyraDB>("keyra-offline", 2, {
       upgrade(db) {
-        db.createObjectStore("vaultItems", { keyPath: "id" });
-        db.createObjectStore("folders", { keyPath: "id" });
-        db.createObjectStore("pendingChanges", { keyPath: "id" });
+        // Guard each createObjectStore with a contains() check s
+        if (!db.objectStoreNames.contains("vaultItems")) {
+          db.createObjectStore("vaultItems", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("folders")) {
+          db.createObjectStore("folders", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("pendingChanges")) {
+          db.createObjectStore("pendingChanges", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("biometricCredentials")) {
+          db.createObjectStore("biometricCredentials", { keyPath: "userId" });
+        }
       },
     });
   }
@@ -99,4 +114,24 @@ export async function clearPendingChange(id: string) {
   const db = await getDB();
   if (!db) return;
   await db.delete("pendingChanges", id);
+}
+
+export async function saveBiometricCredential(row: BiometricCredentialRow) {
+  const db = await getDB();
+  if (!db) return;
+  await db.put("biometricCredentials", row);
+}
+
+export async function getBiometricCredential(
+  userId: string,
+): Promise<BiometricCredentialRow | null> {
+  const db = await getDB();
+  if (!db) return null;
+  return (await db.get("biometricCredentials", userId)) ?? null;
+}
+
+export async function deleteBiometricCredential(userId: string) {
+  const db = await getDB();
+  if (!db) return;
+  await db.delete("biometricCredentials", userId);
 }

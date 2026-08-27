@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { decryptData } from "@/lib/crypto/decrypt";
 import { verifyMasterPassword } from "@/lib/crypto/verifyMasterPassword";
+import { removeBiometricUnlock } from "@/lib/crypto/biometric";
 import type { Profile, DecryptedVaultItem } from "@/types/vault";
 
 type SupabaseClient = ReturnType<typeof createClient>;
@@ -11,12 +12,6 @@ interface VaultItemRow {
   iv: string;
 }
 
-/**
- * Deletes every vault item, folder, and attachment file belonging to the
- * current user. Attachments are removed from Storage first (their paths
- * only exist inside the encrypted item payloads, so each row has to be
- * decrypted to find them) before the database rows are deleted.
- */
 async function wipeVaultData(
   supabase: SupabaseClient,
   vaultKey: CryptoKey,
@@ -49,9 +44,6 @@ async function wipeVaultData(
     if (storageError) throw storageError;
   }
 
-  // PostgREST requires an explicit filter on delete — `.not("id", "is", null)`
-  // matches every row while satisfying that requirement. RLS already scopes
-  // every query here to the signed-in user.
   const { error: itemsError } = await supabase
     .from("vault_items")
     .delete()
@@ -78,19 +70,6 @@ export async function clearVaultData(
   await wipeVaultData(supabase, vaultKey);
 }
 
-/**
- * "Delete account" — wipes all vault data, then resets this user's profile
- * row (clearing the KDF salt / wrapped vault key so the account looks
- * freshly-registered) and signs out.
- *
- * Note: this removes everything Keyra itself controls with the anon key.
- * It does not delete the underlying Supabase Auth identity (e.g. the
- * Google account link) — that requires a service-role/admin call, which
- * isn't something the browser client can do. If full account deletion is
- * needed, add a small server-side (edge function) endpoint that calls
- * `supabase.auth.admin.deleteUser(userId)` and have this function call it
- * after `wipeVaultData` succeeds.
- */
 export async function deleteAccount(
   profile: Profile,
   password: string,
@@ -109,6 +88,8 @@ export async function deleteAccount(
     })
     .eq("id", profile.id);
   if (profileError) throw profileError;
+
+  await removeBiometricUnlock(profile.id);
 
   await supabase.auth.signOut();
 }

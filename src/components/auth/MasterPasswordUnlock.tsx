@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import {
   deriveMasterKey,
   importAesKey,
@@ -19,6 +19,11 @@ import {
   recordFailedAttempt,
   clearFailedAttempts,
 } from "@/lib/security/unlockAttempts";
+import {
+  hasBiometricUnlock,
+  isPlatformBiometricAvailable,
+  unlockWithBiometric,
+} from "@/lib/crypto/biometric";
 
 interface Props {
   profile: Profile;
@@ -41,9 +46,28 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [lockoutMs, setLockoutMs] = useState(0);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricLoading, setBiometricLoading] = useState(false);
 
   const setVaultKey = useVaultStore((s) => s.setVaultKey);
   const router = useRouter();
+
+  // Only offer the biometric shortcut if it's both set up for this account
+  // AND this device on this browser (it's a local IndexedDB record, so a
+  // fresh browser/device never has it, even if another device does).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [enrolled, supported] = await Promise.all([
+        hasBiometricUnlock(profile.id),
+        isPlatformBiometricAvailable(),
+      ]);
+      if (!cancelled) setBiometricAvailable(enrolled && supported);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id]);
 
   // Pick up any lockout already in effect (e.g. the page was refreshed
   // mid-lockout) and tick the countdown down once a second.
@@ -81,7 +105,7 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
       const vaultKey = await importAesKey(vaultKeyRaw);
 
       clearFailedAttempts(profile.id);
-      setVaultKey(vaultKey);
+      setVaultKey(vaultKey, vaultKeyRaw);
       onComplete();
     } catch {
       const newLockoutMs = recordFailedAttempt(profile.id);
@@ -93,6 +117,28 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleBiometricUnlock = async () => {
+    if (isLockedOut) return;
+    setError("");
+    setBiometricLoading(true);
+    try {
+      const { vaultKey, vaultKeyRaw } = await unlockWithBiometric(profile.id);
+      clearFailedAttempts(profile.id);
+      setVaultKey(vaultKey, vaultKeyRaw);
+      onComplete();
+    } catch (err) {
+      // Deliberately does NOT count against the password lockout counter —
+      // a failed/cancelled biometric prompt isn't a guessed password.
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Biometric unlock failed. Use your master password instead.",
+      );
+    } finally {
+      setBiometricLoading(false);
     }
   };
 
@@ -159,6 +205,22 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
               ? `Try again in ${formatLockoutTime(lockoutMs)}`
               : "Unlock"}
           </Button>
+
+          {biometricAvailable && (
+            <button
+              type="button"
+              onClick={handleBiometricUnlock}
+              disabled={isLockedOut || biometricLoading}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 h-11 text-[0.95rem] font-medium text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800 active:scale-[0.98] transition-all touch-manipulation disabled:opacity-40"
+            >
+              {biometricLoading ? (
+                <span className="btn-spinner" />
+              ) : (
+                <Fingerprint className="w-4 h-4" />
+              )}
+              {biometricLoading ? "Verifying…" : "Unlock with biometrics"}
+            </button>
+          )}
         </form>
       </AuthLayout>
 

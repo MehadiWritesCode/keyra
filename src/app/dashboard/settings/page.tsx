@@ -18,7 +18,9 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Fingerprint,
 } from "lucide-react";
+
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
 import { useVault, type VaultItemInput } from "@/hooks/useVault";
@@ -29,6 +31,13 @@ import { changeMasterPassword } from "@/lib/crypto/changeMasterPassword";
 import { clearVaultData, deleteAccount } from "@/lib/vault/danger-actions";
 import { parsePasswordExport } from "@/lib/import/parsePasswordExport";
 import { useLogout } from "@/hooks/useLogout";
+import {
+  BiometricUnsupportedError,
+  hasBiometricUnlock,
+  isPlatformBiometricAvailable,
+  registerBiometricUnlock,
+  removeBiometricUnlock,
+} from "@/lib/crypto/biometric";
 
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true);
@@ -57,6 +66,131 @@ function SettingsGroup({ children }: { children: ReactNode }) {
   return (
     <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y sm:border sm:rounded-xl border-slate-100 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900/40">
       {children}
+    </div>
+  );
+}
+
+function Switch({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      disabled={disabled}
+      className={[
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200",
+        "touch-manipulation disabled:opacity-40 disabled:cursor-not-allowed",
+        checked ? "bg-accent-500" : "bg-slate-200 dark:bg-slate-700",
+      ].join(" ")}
+    >
+      <span
+        className={[
+          "inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform duration-200",
+          checked ? "translate-x-[22px]" : "translate-x-[2px]",
+        ].join(" ")}
+      />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Biometric unlock row — set up on this device via the WebAuthn PRF
+// extension. Enabling it requires the vault to already be unlocked this
+// session (so the raw vault key bytes are in memory to wrap).
+// ---------------------------------------------------------------------------
+function BiometricUnlockRow({ profile }: { profile: Profile }) {
+  const vaultKeyRaw = useVaultStore((s) => s.vaultKeyRaw);
+
+  const [checking, setChecking] = useState(true);
+  const [supported, setSupported] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [platformSupported, alreadyEnabled] = await Promise.all([
+        isPlatformBiometricAvailable(),
+        hasBiometricUnlock(profile.id),
+      ]);
+      if (!cancelled) {
+        setSupported(platformSupported);
+        setEnabled(alreadyEnabled);
+        setChecking(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id]);
+
+  if (checking || !supported) return null;
+
+  const handleToggle = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      if (enabled) {
+        await removeBiometricUnlock(profile.id);
+        setEnabled(false);
+      } else {
+        if (!vaultKeyRaw) {
+          setError(
+            "Unlock your vault with your master password once, then try again.",
+          );
+          return;
+        }
+        await registerBiometricUnlock(profile.id, profile.email, vaultKeyRaw);
+        setEnabled(true);
+      }
+    } catch (err) {
+      setError(
+        err instanceof BiometricUnsupportedError
+          ? err.message
+          : "Something went wrong setting that up. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="px-4 py-3.5">
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-800">
+          <Fingerprint className="w-[18px] h-[18px] text-slate-600 dark:text-slate-300" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-slate-900 dark:text-white">
+            Biometric unlock
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {enabled
+              ? "Enabled on this device"
+              : "Use Face ID / fingerprint / Windows Hello to unlock on this device"}
+          </p>
+        </div>
+        {busy ? (
+          <Loader2 className="w-4 h-4 text-slate-400 animate-spin shrink-0" />
+        ) : (
+          <Switch checked={enabled} onChange={handleToggle} disabled={busy} />
+        )}
+      </div>
+      {error && (
+        <p className="text-xs text-red-600 dark:text-red-400 mt-2 ml-12">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -234,10 +368,13 @@ function ChangePasswordModal({
     setSaving(true);
     setError(null);
     try {
-      const vaultKey = await changeMasterPassword(profile, current, next);
-      // Keep the vault unlocked with the same underlying key, just
-      // re-wrapped under the new password — no need to force a re-login.
-      setVaultKey(vaultKey);
+      const { vaultKey, vaultKeyRaw } = await changeMasterPassword(
+        profile,
+        current,
+        next,
+      );
+
+      setVaultKey(vaultKey, vaultKeyRaw);
       setDone(true);
       setTimeout(onClose, 900);
     } catch (err) {
@@ -586,6 +723,7 @@ export default function SettingsPage() {
                 description="Update the password that unlocks your vault"
                 onClick={() => setModal("changePassword")}
               />
+              {profile && <BiometricUnlockRow profile={profile} />}
             </SettingsGroup>
           </div>
 
