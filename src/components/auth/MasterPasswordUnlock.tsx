@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import {
   deriveMasterKey,
@@ -14,10 +14,23 @@ import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import {
+  getLockoutRemaining,
+  recordFailedAttempt,
+  clearFailedAttempts,
+} from "@/lib/security/unlockAttempts";
 
 interface Props {
   profile: Profile;
   onComplete: () => void;
+}
+
+function formatLockoutTime(ms: number): string {
+  const totalSeconds = Math.ceil(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes === 0) return `${seconds}s`;
+  return `${minutes}m ${seconds}s`;
 }
 
 export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
@@ -27,11 +40,30 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
   const [error, setError] = useState("");
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [lockoutMs, setLockoutMs] = useState(0);
 
   const setVaultKey = useVaultStore((s) => s.setVaultKey);
   const router = useRouter();
+
+  // Pick up any lockout already in effect (e.g. the page was refreshed
+  // mid-lockout) and tick the countdown down once a second.
+  useEffect(() => {
+    setLockoutMs(getLockoutRemaining(profile.id));
+    const interval = setInterval(() => {
+      setLockoutMs((prev) => {
+        const remaining = getLockoutRemaining(profile.id);
+        return remaining > 0 ? remaining : 0;
+      });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [profile.id]);
+
+  const isLockedOut = lockoutMs > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLockedOut) return;
     setError("");
     setLoading(true);
 
@@ -48,10 +80,17 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
       const vaultKeyRaw = base64ToUint8(payload.vaultKeyRaw);
       const vaultKey = await importAesKey(vaultKeyRaw);
 
+      clearFailedAttempts(profile.id);
       setVaultKey(vaultKey);
       onComplete();
     } catch {
-      setError("Incorrect master password. Please try again.");
+      const newLockoutMs = recordFailedAttempt(profile.id);
+      setLockoutMs(newLockoutMs);
+      setError(
+        newLockoutMs > 0
+          ? `Too many incorrect attempts. Try again in ${formatLockoutTime(newLockoutMs)}.`
+          : "Incorrect master password. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -84,7 +123,8 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
                 required
-                className="w-full px-0 py-2.5 pr-8 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors duration-200 focus:outline-none focus:border-blue-500"
+                disabled={isLockedOut}
+                className="w-full px-0 py-2.5 pr-8 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors duration-200 focus:outline-none focus:border-blue-500 disabled:opacity-50"
               />
               <button
                 type="button"
@@ -109,8 +149,15 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
             </div>
           )}
 
-          <Button type="submit" isLoading={loading} fullWidth>
-            Unlock
+          <Button
+            type="submit"
+            isLoading={loading}
+            disabled={isLockedOut}
+            fullWidth
+          >
+            {isLockedOut
+              ? `Try again in ${formatLockoutTime(lockoutMs)}`
+              : "Unlock"}
           </Button>
         </form>
       </AuthLayout>

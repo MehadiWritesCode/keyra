@@ -5,12 +5,14 @@ import {
   Moon,
   Sun,
   LogOut,
+  Lock,
   Settings,
   ShieldCheck,
   KeyRound,
   X,
 } from "lucide-react";
 import { useTheme } from "../theme/ThemeProvider";
+import { useVaultStore } from "@/store/vaultStore";
 import Link from "next/link";
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
 export function MenuSheet({ open, onClose, onLogout }: Props) {
   const { theme, toggleTheme } = useTheme();
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const lockVault = useVaultStore((s) => s.lock);
 
   if (!open) return null;
 
@@ -29,6 +32,11 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
     setLogoutConfirmOpen(false);
     onClose();
     onLogout();
+  };
+
+  const handleLockVault = () => {
+    onClose();
+    lockVault();
   };
 
   return (
@@ -124,6 +132,14 @@ export function MenuSheet({ open, onClose, onLogout }: Props) {
           </Link>
 
           <div className="divider mx-3.5 my-1" />
+
+          <button
+            onClick={handleLockVault}
+            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors text-sm text-slate-900 dark:text-white"
+          >
+            <Lock className="w-4 h-4 text-slate-400" />
+            Lock vault
+          </button>
 
           <button
             onClick={() => setLogoutConfirmOpen(true)}

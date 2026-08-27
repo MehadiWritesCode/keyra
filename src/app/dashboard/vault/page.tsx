@@ -24,6 +24,7 @@ import { FolderBar, type FolderFilter } from "@/components/vault/FolderBar";
 import { AttachmentPreviewModal } from "@/components/vault/AttachmentPreviewModal";
 import type { VaultAttachment } from "@/types/vault";
 import Link from "next/link";
+import { useLogout } from "@/hooks/useLogout";
 
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true);
@@ -92,6 +93,7 @@ export default function VaultPage() {
   const autoScrollRafRef = useRef<number | null>(null);
   const autoScrollDirRef = useRef<0 | 1 | -1>(0);
   const autoScrollSpeedRef = useRef(0);
+  const handleLogout = useLogout();
 
   const toggleExpanded = (id: string) => {
     setExpandedIds((prev) => {
@@ -368,7 +370,7 @@ export default function VaultPage() {
     ].join(" ");
 
   return (
-    <DashboardLayout onLogout={() => console.log("logout")}>
+    <DashboardLayout onLogout={handleLogout}>
       <div className="space-y-4 mt-4 md:mt-0">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 sm:px-0">

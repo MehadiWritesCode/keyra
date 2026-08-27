@@ -3,6 +3,7 @@
 import { ReactNode } from "react";
 import { useProfile } from "@/hooks/useProfile";
 import { useVaultStore } from "@/store/vaultStore";
+import { useAutoLock } from "@/hooks/useAutoLock";
 import MasterPasswordSetup from "@/components/auth/MasterPasswordSetup";
 import MasterPasswordUnlock from "@/components/auth/MasterPasswordUnlock";
 
@@ -14,6 +15,11 @@ export function VaultGate({ children }: VaultGateProps) {
   const { profile, loading, error, isOffline, needsSetup, refetch } =
     useProfile();
   const isUnlocked = useVaultStore((s) => s.isUnlocked);
+
+  // Active only while the vault is actually unlocked — locks automatically
+  // after 5 minutes of inactivity, and re-checks elapsed time the moment a
+  // backgrounded/suspended tab becomes visible again.
+  useAutoLock(isUnlocked);
 
   if (loading) {
     return (

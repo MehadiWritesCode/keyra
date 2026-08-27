@@ -23,6 +23,7 @@ import {
   checkBreachesForItems,
   type AuditItem,
 } from "@/lib/security/audit";
+import { useLogout } from "@/hooks/useLogout";
 
 type BreachState = "idle" | "checking" | "done" | "error";
 
@@ -151,6 +152,7 @@ function IssueSection({
 }
 
 export default function SecurityCheckPage() {
+  const handleLogout = useLogout();
   const { items, loading } = useVault();
 
   const auditItems = useMemo(() => auditVaultItems(items), [items]);
@@ -212,7 +214,7 @@ export default function SecurityCheckPage() {
   };
 
   return (
-    <DashboardLayout onLogout={() => console.log("logout")}>
+    <DashboardLayout onLogout={handleLogout}>
       <div className="w-full max-w-md mx-auto px-5 py-6 sm:py-10">
         <Link
           href="/dashboard/vault"

@@ -28,6 +28,7 @@ import type { Profile } from "@/types/vault";
 import { changeMasterPassword } from "@/lib/crypto/changeMasterPassword";
 import { clearVaultData, deleteAccount } from "@/lib/vault/danger-actions";
 import { parsePasswordExport } from "@/lib/import/parsePasswordExport";
+import { useLogout } from "@/hooks/useLogout";
 
 function useIsMobile(breakpointPx = 640) {
   const [isMobile, setIsMobile] = useState(true);
@@ -329,7 +330,6 @@ function DangerConfirmModal({
   const [typedPhrase, setTypedPhrase] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const phraseOk = requireTypedPhrase
     ? typedPhrase === requireTypedPhrase
     : true;
@@ -535,9 +535,9 @@ export default function SettingsPage() {
     await deleteAccount(profile, password);
     router.push("/");
   };
-
+  const handleLogout = useLogout();
   return (
-    <DashboardLayout onLogout={() => console.log("logout")}>
+    <DashboardLayout onLogout={handleLogout}>
       <div className="space-y-6 mt-5 md:mt-0 pb-10">
         {/* Header */}
         <div className="px-4 sm:px-0">
@@ -649,7 +649,7 @@ export default function SettingsPage() {
                 icon={Trash2}
                 label="Trash"
                 description="Recover recently deleted items"
-                onClick={() => router.push("/trash")}
+                onClick={() => router.push("/dashboard/trash")}
               />
             </SettingsGroup>
             <input
