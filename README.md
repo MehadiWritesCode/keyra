@@ -1,7 +1,7 @@
 # Keyra
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit-brightgreen)](https://your-live-demo-url.com)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit-brightgreen)]([https://your-live-demo-url.com](https://keyra-vault.vercel.app))
 
 A personal, zero-knowledge password manager built with Next.js and Supabase — inspired by Bitwarden's architecture.
 
