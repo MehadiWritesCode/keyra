@@ -1,9 +1,18 @@
 # Keyra
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit-brightgreen)]([https://your-live-demo-url.com](https://keyra-vault.vercel.app))
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit-brightgreen)](<[https://your-live-demo-url.com](https://keyra-vault.vercel.app)>)
 
 A personal, zero-knowledge password manager built with Next.js and Supabase — inspired by Bitwarden's architecture.
+
+## 📄 License
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
+Copyright © 2026 **Md. Mehadi Hasan**.
+
+Keyra is licensed under the [GNU Affero General Public License v3.0](./LICENSE) (AGPL-3.0-only), with additional attribution and naming terms under Section 7 of the AGPL-3.0. See the [NOTICE.md](./NOTICE.md) file for details.
+
+Created by **Md. Mehadi Hasan**.
 
 ## Features
 
@@ -42,7 +51,7 @@ The server and database only ever see encrypted blobs. Even Supabase's admins ca
 | Offline cache  | IndexedDB (`idb`)                                              |
 | PWA / SW       | Serwist (`@serwist/next`)                                      |
 | State          | Zustand (in-memory only — vault key never persisted)           |
-| Validation     | Zod                                                             |
+| Validation     | Zod                                                            |
 
 ## Project structure
 
