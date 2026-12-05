@@ -4,7 +4,7 @@ Keyra is a personal **zero-knowledge password manager**. Your passwords are encr
 
 ## What you can do
 
-- Sign in with Google, then unlock the vault with a master password
+- Sign in with Google, then unlock the vault with a master password (or biometrics on a device you choose)
 - Save logins (site, username, password, notes, URL, custom fields)
 - Organize with folders, favorites and search
 - Attach encrypted files
@@ -21,6 +21,7 @@ Keyra is a personal **zero-knowledge password manager**. Your passwords are encr
 | --- | --- |
 | Sign in with Google, sessions, route protection | [auth.md](./features/auth.md) |
 | Master password: setup, unlock, change, lockout | [master-password.md](./features/master-password.md) |
+| Biometric unlock (Face ID, fingerprint, Windows Hello) | [biometric-unlock.md](./features/biometric-unlock.md) |
 | How encryption works | [encryption.md](./architecture/encryption.md) |
 | Auto-lock after idle | [auto-lock.md](./features/auto-lock.md) |
 | Vault items (add, edit, delete, search, copy) | [vault-items.md](./features/vault-items.md) |
@@ -42,13 +43,14 @@ Keyra is a personal **zero-knowledge password manager**. Your passwords are encr
 | Database tables and storage | [database.md](./architecture/database.md) |
 | Install, env variables, run | [setup.md](./guides/setup.md) |
 | Folder structure | [project-structure.md](./architecture/project-structure.md) |
-| Known limits, unused code, bugs | [limits-and-notes.md](./guides/limits-and-notes.md) |
+| Known limits, bugs and ideas | [limits-and-notes.md](./guides/limits-and-notes.md) |
 
 ## Tech stack (short)
 
-- Next.js (App Router) + TypeScript + Tailwind CSS
+- Next.js 16 (App Router, webpack) + React 19 + TypeScript + Tailwind CSS 4
 - Supabase: Auth (Google), PostgreSQL with Row Level Security, Storage
 - Web Crypto API (AES-256-GCM) and `hash-wasm` (Argon2id)
+- WebAuthn (PRF extension) for optional biometric unlock
 - Zustand (keeps the vault key in memory only)
 - IndexedDB via `idb` (offline cache)
 - Serwist (service worker)
@@ -61,6 +63,7 @@ Google sign-in  ->  Supabase session
         |
         v
 Master password  ->  Argon2id  ->  master key
+(or biometrics -> device key, if turned on)
         |
         v
 master key unlocks the vault key (random AES key)

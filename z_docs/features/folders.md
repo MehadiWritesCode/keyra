@@ -9,7 +9,7 @@ Group items into folders.
 Shows filters at the top of the vault:
 
 - **All** (total count)
-- **Uncategorized** (items with no folder)
+- **Unfiled** (items with no folder)
 - Each folder with its item count
 - A **New folder** button
 

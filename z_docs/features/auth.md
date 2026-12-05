@@ -13,6 +13,7 @@ Keyra uses **two steps**:
 - It starts Supabase OAuth and returns to `/auth/callback`.
 - The page also shows a short "How Keyra works" note and a link to the password generator.
 - If login fails, the page shows "Login Failed, try again !" (from `?error=auth_failed`).
+- The `?reason=` value set by the proxy and `AuthRefreshListener` is **not read** by this page. See "Session reasons" below.
 
 ## OAuth callback
 
@@ -34,7 +35,7 @@ Runs on almost every request (not static files or images).
 | No login cookie and not a dashboard route | Continue, no network call |
 | `/dashboard/*` and no user | Redirect to `/login?reason=session-expired` |
 | `/dashboard/*`, user check failed because of network | Redirect to `/login?reason=session-check-failed` |
-| Logged in and visiting `/login` | Redirect to `/dashboard/vault` |
+| Logged in and visiting `/login` (or `/register`, which does not exist) | Redirect to `/dashboard/vault` |
 
 - The user check has a **5 second timeout** and **one retry** (4 seconds). This helps mobile networks.
 
@@ -42,13 +43,9 @@ Runs on almost every request (not static files or images).
 
 `src/app/page.tsx` checks the user on the server. Logged in goes to `/dashboard/vault`, otherwise `/login`.
 
-## Session banner
+## Session reasons
 
-**File:** `src/components/auth/SessionReasonBanner.tsx`
-
-Shows an amber message on the login page for `session-expired` or `session-check-failed`.
-
-> Note: this component exists but the login page does not use it right now. See [limits-and-notes.md](../guides/limits-and-notes.md).
+The proxy and `AuthRefreshListener` send the user to `/login?reason=session-expired` or `/login?reason=session-check-failed`. The login page does not read `reason`, so no message is shown yet. (An old `SessionReasonBanner` component was removed.) See [limits-and-notes.md](../guides/limits-and-notes.md).
 
 ## Session refresh on resume
 
@@ -65,6 +62,8 @@ It is added once in `src/app/layout.tsx`.
 1. Locks the vault (clears the key from memory).
 2. Signs out of Supabase.
 3. Goes to `/login`.
+
+A biometric record on the device is **not** removed on logout (see [biometric-unlock.md](./biometric-unlock.md)).
 
 The menu asks "Log out?" first (see [ui-layout.md](../architecture/ui-layout.md)).
 

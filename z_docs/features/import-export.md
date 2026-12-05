@@ -64,4 +64,3 @@ Details:
 
 - Import adds items. It does not check for duplicates.
 - Folders in a Keyra export are not re-created on import.
-- The README says import is "in progress", but the code already supports it.

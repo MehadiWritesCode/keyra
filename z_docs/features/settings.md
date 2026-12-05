@@ -9,6 +9,7 @@
 
 - Avatar, name and email, "Signed in with Google".
 - **Change master password** (see [master-password.md](./master-password.md)).
+- **Biometric unlock** switch (see [biometric-unlock.md](./biometric-unlock.md)). Shown only when the device has Face ID, a fingerprint reader or Windows Hello.
 
 ### Vault
 
@@ -18,7 +19,7 @@
 
 ### Support and legal
 
-- **Contact support** (opens an email)
+- **Contact support** (opens an email to `support@keyra.app`)
 - **Privacy policy** (`/privacy`)
 - **Terms of service** (`/terms`)
 
@@ -31,7 +32,7 @@ Both need the master password.
 | Action | What it does |
 | --- | --- |
 | **Clear vault data** | Deletes all items, folders and attachment files. The account and master password stay. The page reloads after. |
-| **Delete account** | Does the same wipe, then clears the profile (salt, wrapped key, IV) so the account looks new, signs out, and goes to `/`. You must also type `DELETE`. |
+| **Delete account** | Does the same wipe, then clears the profile (salt, wrapped key, IV) so the account looks new, removes the biometric record on this device, signs out, and goes to `/`. You must also type `DELETE`. |
 
 **File:** `src/lib/vault/danger-actions.ts`
 
@@ -48,4 +49,4 @@ It does **not** delete the Supabase Auth user (the Google link). The browser can
 
 ## UI pieces in this file
 
-`SettingsGroup`, `SettingsRow`, `ModalShell`, `PasswordField`, `ChangePasswordModal`, `DangerConfirmModal`. They live inside this one file.
+`SettingsGroup`, `SettingsRow`, `BiometricUnlockRow`, `ModalShell`, `PasswordField`, `ChangePasswordModal`, `DangerConfirmModal`. They live inside this one file, together with another copy of `useIsMobile`.

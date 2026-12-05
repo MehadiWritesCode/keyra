@@ -11,9 +11,10 @@ Keyra keeps working without internet and syncs later.
 | `keyra-offline` | `vaultItems` | Encrypted item rows |
 | `keyra-offline` | `folders` | Encrypted folder rows |
 | `keyra-offline` | `pendingChanges` | Changes waiting to sync |
+| `keyra-offline` | `biometricCredentials` | Biometric unlock record for this device (see [biometric-unlock.md](./biometric-unlock.md)) |
 | `keyra_offline_cache` | `profile` | Profile, email, name, avatar |
 
-Items and folders are cached **still encrypted**. They are decrypted in memory with the vault key.
+The `keyra-offline` database is at version 2 (version 2 added `biometricCredentials`). Items and folders are cached **still encrypted**. They are decrypted in memory with the vault key.
 
 The cache is refreshed after every successful online fetch (old rows are cleared and replaced).
 
@@ -29,7 +30,7 @@ The cache is refreshed after every successful online fetch (old rows are cleared
 
 | Action | Offline? |
 | --- | --- |
-| Unlock vault (if profile cached) | Yes |
+| Unlock vault (if profile cached), with password or biometrics | Yes |
 | View items and folders | Yes |
 | Add item | Yes (queued) |
 | Edit item | Yes (queued) |

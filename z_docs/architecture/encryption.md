@@ -32,6 +32,7 @@ Why two keys? Changing the master password only re-wraps the vault key. Your dat
 | `encryptFile.ts` | Encrypt and decrypt file attachments |
 | `verifyMasterPassword.ts` | Check a password, return the vault key |
 | `changeMasterPassword.ts` | Re-wrap the vault key with a new password |
+| `biometric.ts` | Optional biometric unlock: wraps the vault key with a WebAuthn PRF key (see [biometric-unlock.md](../features/biometric-unlock.md)) |
 
 ## Key derivation
 
@@ -57,6 +58,7 @@ These settings are fixed in code. The `kdf_iterations` column exists in the data
 | Folder names | Yes |
 | Attachment files | Yes |
 | Wrapped vault key | Yes (by master key) |
+| Biometric copy of the vault key (on one device, in IndexedDB) | Yes (by a key from the device authenticator) |
 | Favorite flag, folder link, created time | No (plain columns) |
 | Email, name | No (from Google account) |
 
@@ -66,7 +68,11 @@ These settings are fixed in code. The `kdf_iterations` column exists in the data
 
 The vault key is kept only in a Zustand store in memory:
 
-- `setVaultKey(key)` unlocks.
-- `lock()` clears it.
+- `vaultKey`: the AES `CryptoKey`, imported as **non-extractable**. Used for every encrypt and decrypt.
+- `vaultKeyRaw`: the raw 32 bytes. Kept in memory so the app can re-wrap the key (turning on biometric unlock needs it).
+- `setVaultKey(key, raw)` unlocks.
+- `lock()` clears both.
 
-It is never saved to disk or `localStorage`. A page refresh locks the vault. The key is imported as **non-extractable** for use.
+Neither is saved to disk or `localStorage` in plain form. A page refresh locks the vault.
+
+The only stored copy of the vault key besides the one in the database is the optional biometric copy, which stays on that device and is encrypted (see [biometric-unlock.md](../features/biometric-unlock.md)).

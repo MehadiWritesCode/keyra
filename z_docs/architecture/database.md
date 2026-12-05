@@ -2,7 +2,7 @@
 
 Keyra uses Supabase (PostgreSQL + Storage). Tables below are taken from how the code uses them.
 
-> The SQL migration file is **not in this project folder**. The README mentions `supabase/migrations/0001_init.sql`, but only `supabase/config.toml` is present. Add the real SQL file here so new setups are easy.
+> The SQL migration file is **not in this project folder**. The `supabase/` folder only has `config.toml` (and a `.gitignore`). Add the real SQL file (for example `supabase/migrations/0001_init.sql`) so new setups are easy.
 
 ## Tables
 
@@ -55,6 +55,10 @@ Content: encrypted text.
 ## Row Level Security
 
 RLS should limit each user to their own rows and files. The app relies on this: for example, "clear vault" deletes with a filter that matches all rows, and RLS limits it to the signed-in user. Make sure the policies exist for `profiles`, `vault_items`, `folders` and the storage bucket.
+
+## Browser storage (not in Supabase)
+
+Offline data and the biometric record live in the user's own browser (IndexedDB), not in these tables. See [offline.md](../features/offline.md) and [biometric-unlock.md](../features/biometric-unlock.md).
 
 ## Supabase config
 
