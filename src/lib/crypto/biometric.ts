@@ -53,6 +53,30 @@ export async function isPlatformBiometricAvailable(): Promise<boolean> {
   }
 }
 
+const AUTO_PROMPT_KEY = "keyra-biometric-autoprompt";
+
+/**
+ * Whether the biometric prompt should open by itself on the unlock screen.
+ * Stored per device/browser (localStorage). Defaults to ON.
+ */
+export function getAutoPromptPreference(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(AUTO_PROMPT_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoPromptPreference(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTO_PROMPT_KEY, enabled ? "on" : "off");
+  } catch {
+    // storage unavailable — the default (on) simply applies
+  }
+}
+
 /** Whether this account already has a biometric unlock set up on THIS device. */
 export async function hasBiometricUnlock(userId: string): Promise<boolean> {
   const record = await getBiometricCredential(userId);

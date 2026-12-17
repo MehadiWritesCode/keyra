@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import {
   deriveMasterKey,
@@ -32,6 +32,7 @@ import {
   clearFailedAttempts,
 } from "@/lib/security/unlockAttempts";
 import {
+  getAutoPromptPreference,
   hasBiometricUnlock,
   isPlatformBiometricAvailable,
   unlockWithBiometric,
@@ -60,6 +61,12 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
   const [lockoutMs, setLockoutMs] = useState(0);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  // Guards the automatic biometric prompt so it fires only once per mount
+  // (also protects against React StrictMode's double effect run in dev).
+  const autoTriedRef = useRef(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const [biometricChecked, setBiometricChecked] = useState(false);
+  const [autoPrompt, setAutoPrompt] = useState(true);
 
   const setVaultKey = useVaultStore((s) => s.setVaultKey);
   const router = useRouter();
@@ -74,7 +81,11 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
         hasBiometricUnlock(profile.id),
         isPlatformBiometricAvailable(),
       ]);
-      if (!cancelled) setBiometricAvailable(enrolled && supported);
+      if (!cancelled) {
+        setBiometricAvailable(enrolled && supported);
+        setAutoPrompt(getAutoPromptPreference());
+        setBiometricChecked(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -132,8 +143,8 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
     }
   };
 
-  const handleBiometricUnlock = async () => {
-    if (isLockedOut) return;
+  const handleBiometricUnlock = async (auto = false) => {
+    if (isLockedOut || biometricLoading) return;
     setError("");
     setBiometricLoading(true);
     try {
@@ -144,15 +155,45 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
     } catch (err) {
       // Deliberately does NOT count against the password lockout counter —
       // a failed/cancelled biometric prompt isn't a guessed password.
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Biometric unlock failed. Use your master password instead.",
-      );
+      // For the automatic attempt we stay quiet (e.g. Safari needs a tap, or
+      // the user dismissed the prompt) and just leave the button + password.
+      if (!auto) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Biometric unlock failed. Use your master password instead.",
+        );
+      }
     } finally {
       setBiometricLoading(false);
     }
   };
+
+  // Automatically show the biometric prompt as soon as the unlock screen
+  // appears, so the user doesn't have to press the button first.
+  // Can be switched off per device in Settings -> Biometric unlock.
+  useEffect(() => {
+    if (
+      !biometricAvailable ||
+      !autoPrompt ||
+      isLockedOut ||
+      autoTriedRef.current
+    ) {
+      return;
+    }
+    autoTriedRef.current = true;
+    handleBiometricUnlock(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [biometricAvailable, autoPrompt]);
+
+  // Focus the password field ONLY when the biometric prompt isn't about to
+  // open — otherwise the on-screen keyboard pops up and fights with the
+  // system biometric dialog (especially on mobile).
+  useEffect(() => {
+    if (!biometricChecked) return;
+    if (biometricAvailable && autoPrompt) return;
+    passwordInputRef.current?.focus();
+  }, [biometricChecked, biometricAvailable, autoPrompt]);
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true);
@@ -168,18 +209,66 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
         subtitle={profile.email}
         onLogout={() => setLogoutConfirmOpen(true)}
       >
+        {biometricAvailable && (
+          <div className="mb-6">
+            <Button
+              type="button"
+              size="lg"
+              fullWidth
+              disabled={isLockedOut}
+              aria-busy={biometricLoading}
+              onClick={() => handleBiometricUnlock(false)}
+            >
+              <span className="relative flex items-center justify-center">
+                {biometricLoading && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inline-flex h-7 w-7 rounded-full bg-white/40 animate-ping"
+                  />
+                )}
+                <Fingerprint
+                  aria-hidden="true"
+                  className={[
+                    "relative w-5 h-5",
+                    biometricLoading ? "animate-pulse" : "",
+                  ].join(" ")}
+                />
+              </span>
+              {biometricLoading
+                ? "Waiting for biometrics…"
+                : "Unlock with biometrics"}
+            </Button>
+            <p className="sr-only" role="status" aria-live="polite">
+              {biometricLoading ? "Waiting for biometric verification" : ""}
+            </p>
+
+            <div className="mt-6 flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                or use master password
+              </span>
+              <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">
+            <label
+              htmlFor="master-password"
+              className="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300"
+            >
               Master password
             </label>
             <div className="relative flex items-center">
               <input
+                id="master-password"
+                ref={passwordInputRef}
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your master password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                autoFocus
+                autoComplete="current-password"
                 required
                 disabled={isLockedOut}
                 className="w-full px-0 py-2.5 pr-8 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors duration-200 focus:outline-none focus:border-blue-500 disabled:opacity-50"
@@ -187,6 +276,8 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
                 className="absolute right-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                 tabIndex={-1}
               >
@@ -200,7 +291,10 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
           </div>
 
           {error && (
-            <div className="rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3">
+            <div
+              role="alert"
+              className="rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3"
+            >
               <p className="text-sm font-medium text-red-600 dark:text-red-400">
                 {error}
               </p>
@@ -209,6 +303,7 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
 
           <Button
             type="submit"
+            variant={biometricAvailable ? "secondary" : "primary"}
             isLoading={loading}
             disabled={isLockedOut}
             fullWidth
@@ -217,27 +312,14 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
               ? `Try again in ${formatLockoutTime(lockoutMs)}`
               : "Unlock"}
           </Button>
-
-          {biometricAvailable && (
-            <button
-              type="button"
-              onClick={handleBiometricUnlock}
-              disabled={isLockedOut || biometricLoading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 h-11 text-[0.95rem] font-medium text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800 active:scale-[0.98] transition-all touch-manipulation disabled:opacity-40"
-            >
-              {biometricLoading ? (
-                <span className="btn-spinner" />
-              ) : (
-                <Fingerprint className="w-4 h-4" />
-              )}
-              {biometricLoading ? "Verifying…" : "Unlock with biometrics"}
-            </button>
-          )}
         </form>
       </AuthLayout>
 
       {logoutConfirmOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
           onClick={() => !loggingOut && setLogoutConfirmOpen(false)}
         >
@@ -245,7 +327,10 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
             className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            <h2
+              id="logout-confirm-title"
+              className="text-base font-semibold text-slate-900 dark:text-white"
+            >
               Log out?
             </h2>
             <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">

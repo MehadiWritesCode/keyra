@@ -45,6 +45,8 @@ import { parsePasswordExport } from "@/lib/import/parsePasswordExport";
 import { useLogout } from "@/hooks/useLogout";
 import {
   BiometricUnsupportedError,
+  getAutoPromptPreference,
+  setAutoPromptPreference,
   hasBiometricUnlock,
   isPlatformBiometricAvailable,
   registerBiometricUnlock,
@@ -86,16 +88,19 @@ function Switch({
   checked,
   onChange,
   disabled,
+  ariaLabel,
 }: {
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
+  ariaLabel?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       onClick={onChange}
       disabled={disabled}
       className={[
@@ -127,10 +132,12 @@ function BiometricUnlockRow({ profile }: { profile: Profile }) {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autoPrompt, setAutoPrompt] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setAutoPrompt(getAutoPromptPreference());
       const [platformSupported, alreadyEnabled] = await Promise.all([
         isPlatformBiometricAvailable(),
         hasBiometricUnlock(profile.id),
@@ -176,6 +183,12 @@ function BiometricUnlockRow({ profile }: { profile: Profile }) {
     }
   };
 
+  const handleAutoPromptToggle = () => {
+    const next = !autoPrompt;
+    setAutoPrompt(next);
+    setAutoPromptPreference(next);
+  };
+
   return (
     <div className="px-4 py-3.5">
       <div className="flex items-center gap-3">
@@ -195,9 +208,31 @@ function BiometricUnlockRow({ profile }: { profile: Profile }) {
         {busy ? (
           <Loader2 className="w-4 h-4 text-slate-400 animate-spin shrink-0" />
         ) : (
-          <Switch checked={enabled} onChange={handleToggle} disabled={busy} />
+          <Switch
+            checked={enabled}
+            onChange={handleToggle}
+            disabled={busy}
+            ariaLabel="Biometric unlock"
+          />
         )}
       </div>
+      {enabled && (
+        <div className="flex items-center gap-3 mt-3 ml-12">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-slate-900 dark:text-white">
+              Open prompt automatically
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Show the biometric prompt as soon as the unlock screen appears
+            </p>
+          </div>
+          <Switch
+            checked={autoPrompt}
+            onChange={handleAutoPromptToggle}
+            ariaLabel="Open biometric prompt automatically"
+          />
+        </div>
+      )}
       {error && (
         <p className="text-xs text-red-600 dark:text-red-400 mt-2 ml-12">
           {error}

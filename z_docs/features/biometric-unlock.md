@@ -41,6 +41,8 @@ The unlock screen shows **Unlock with biometrics** only when both are true:
 
 Steps: ask for the biometric, get the PRF secret, rebuild the wrapping key, decrypt the vault key, open the vault.
 
+The unlock screen puts **Unlock with biometrics** at the top as the main action, with the master password form below it. The biometric prompt opens **automatically** when the screen appears (once per visit); this can be switched off per device in Settings, **Biometric unlock**, **Open prompt automatically** (stored in `localStorage` key `keyra-biometric-autoprompt`, default on). The password field is only focused automatically when the prompt is not about to open, so the keyboard does not cover the biometric dialog. While waiting, the button shows a pulsing fingerprint and "Waiting for biometrics…". If the browser blocks it (for example Safari needs a tap) or the user cancels, no error is shown and the **Unlock with biometrics** button stays available for a manual try.
+
 If it fails the user sees "Biometric verification failed. Use your master password instead." (or a similar message) and can type the master password.
 
 ## Rules
@@ -53,13 +55,13 @@ If it fails the user sees "Biometric verification failed. Use your master passwo
 
 ## Turn off and cleanup
 
-| Action | Biometric record |
-| --- | --- |
-| Switch off in Settings | Deleted from this device |
-| Delete account | Deleted from this device (`removeBiometricUnlock`) |
-| Clear vault data | Kept (the vault key does not change) |
-| Change master password | Kept (the vault key does not change) |
-| Log out | Kept on the device |
+| Action                 | Biometric record                                   |
+| ---------------------- | -------------------------------------------------- |
+| Switch off in Settings | Deleted from this device                           |
+| Delete account         | Deleted from this device (`removeBiometricUnlock`) |
+| Clear vault data       | Kept (the vault key does not change)               |
+| Change master password | Kept (the vault key does not change)               |
+| Log out                | Kept on the device                                 |
 
 ## Notes
 
