@@ -12,7 +12,7 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { LogOut } from "lucide-react";
 
@@ -23,140 +23,62 @@ interface Props {
   onLogout?: () => void;
 }
 
-// JS-based breakpoint check — avoids relying on Tailwind's `sm:` media
-// queries, which can behave inconsistently across preview/emulator
-// environments where the reported CSS viewport width doesn't match the
-// visual frame size.
-function useIsMobile(breakpointPx = 640) {
-  const [isMobile, setIsMobile] = useState(true);
-
-  useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
-    const update = () => setIsMobile(mql.matches);
-    update();
-    mql.addEventListener("change", update);
-    return () => mql.removeEventListener("change", update);
-  }, [breakpointPx]);
-
-  return isMobile;
-}
-
 export function AuthLayout({ title, subtitle, children, onLogout }: Props) {
-  const isMobile = useIsMobile();
-
   return (
-    <div className="relative min-h-screen flex flex-col bg-white dark:bg-slate-950 overflow-hidden">
-      {/* Background depth — desktop only */}
-      {!isMobile && (
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.08),transparent_55%)] dark:bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12),transparent_55%)]" />
-          <div
-            className="absolute inset-0 opacity-[0.4] dark:opacity-[0.15]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(148,163,184,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.08) 1px, transparent 1px)",
-              backgroundSize: "40px 40px",
-              maskImage:
-                "radial-gradient(ellipse 60% 50% at 50% 40%, black 40%, transparent 100%)",
-              WebkitMaskImage:
-                "radial-gradient(ellipse 60% 50% at 50% 40%, black 40%, transparent 100%)",
-            }}
-          />
-        </div>
-      )}
+    <div className="relative min-h-svh overflow-hidden flex flex-col bg-white dark:bg-[#0f0f12] text-[#0e223d] dark:text-[#f5f7fb] px-5 sm:px-10">
+      {/* Same shapes as the login page */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-24 -right-20 size-64 sm:size-96 rounded-full border-[44px] sm:border-[64px] border-[#1f63e4]" />
+        <div className="hidden md:block absolute bottom-24 -left-24 size-64 rounded-full border-[48px] border-[#1b9e75]" />
+        <div className="hidden lg:block absolute right-[12%] bottom-[18%] h-40 w-12 rotate-45 rounded-full bg-[#ee6648]" />
+      </div>
 
-      {/* Top nav */}
-      <header
-        className={[
-          "relative z-10 py-5 flex items-center justify-between",
-          isMobile ? "px-4" : "px-6",
-        ].join(" ")}
-      >
-        <div className="flex items-center gap-2">
-          <Image
-            src="/icons/logo.svg"
-            alt="Keyra"
-            width={28}
-            height={28}
-            className="rounded-[8px]"
-          />
-          <span className="font-semibold text-sm text-slate-900 dark:text-white">
-            Keyra
-          </span>
-        </div>
-
+      <header className="relative z-10 py-5 flex items-center justify-between">
+        <Image
+          src="/icons/logo-light.png"
+          alt="Keyra"
+          width={120}
+          height={53}
+          priority
+          className="h-auto dark:hidden"
+        />
+        <Image
+          src="/icons/logo-dark.png"
+          alt="Keyra"
+          width={120}
+          height={53}
+          priority
+          className="h-auto hidden dark:block"
+        />
         {onLogout && (
           <button
+            type="button"
             onClick={onLogout}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
+            className="flex items-center gap-2 rounded-full bg-white dark:bg-[#0f0f12] px-4 py-2.5 text-sm font-semibold"
           >
-            <LogOut className="w-4 h-4" />
-            {!isMobile && "Log out"}
+            <LogOut className="size-4" />
+            Log out
           </button>
         )}
       </header>
 
-      {/* Main content */}
-      <div
-        className={[
-          "relative z-10 flex-1 flex flex-col items-center justify-center",
-          isMobile ? "px-4 py-6" : "px-6 py-10",
-        ].join(" ")}
-      >
-        <div className={isMobile ? "w-full" : "w-full max-w-sm"}>
-          <div
-            className={
-              isMobile
-                ? "" // borderless, full-width, flat — no card on mobile
-                : "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm dark:shadow-none px-8 py-10"
-            }
-          >
-            <div
-              className={[
-                "flex flex-col items-center text-center",
-                isMobile ? "mb-7" : "mb-8",
-              ].join(" ")}
-            >
-              <Image
-                src="/icons/logo.svg"
-                alt="Keyra"
-                width={isMobile ? 44 : 52}
-                height={isMobile ? 44 : 52}
-                className="rounded-[14px]"
-                priority
-              />
-              <h1
-                className={[
-                  "font-semibold tracking-[-0.02em] text-slate-900 dark:text-white mt-4",
-                  isMobile ? "text-2xl" : "text-[1.6rem]",
-                ].join(" ")}
-              >
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-xs">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-            <div className="space-y-4">{children}</div>
-          </div>
-        </div>
-      </div>
+      <main className="relative z-10 flex-1 flex flex-col justify-center w-full max-w-md mx-auto py-8">
+        <h1 className="text-4xl sm:text-5xl font-bold tracking-tighter">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-3 text-lg text-slate-500 dark:text-slate-400">
+            {subtitle}
+          </p>
+        )}
+        <div className="mt-8 space-y-4">{children}</div>
+      </main>
 
-      {/* Footer */}
-      <footer
-        className={[
-          "relative z-10 py-6 text-center",
-          isMobile ? "px-4" : "px-6",
-        ].join(" ")}
-      >
-        <p className="text-[0.75rem] text-slate-400">
-          Design &amp; development by{" "}
-          <span className="text-slate-600 dark:text-slate-300 font-medium">
-            M. Mehadi Hasan
-          </span>
-        </p>
+      <footer className="relative z-10 py-5 text-center text-xs text-slate-500">
+        Design &amp; development by{" "}
+        <span className="font-medium text-slate-600 dark:text-slate-300">
+          M. Mehadi Hasan
+        </span>
       </footer>
     </div>
   );
