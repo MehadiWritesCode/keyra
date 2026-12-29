@@ -13,7 +13,7 @@
  */
 
 import { useState } from "react";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   deriveMasterKey,
@@ -25,7 +25,7 @@ import { encryptData } from "@/lib/crypto/encrypt";
 import { useVaultStore } from "@/store/vaultStore";
 import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { PasswordField } from "@/components/auth/PasswordField";
 
 interface Props {
   userId: string;
@@ -95,40 +95,26 @@ export default function MasterPasswordSetup({ userId, onComplete }: Props) {
       subtitle="This password is never stored — if you forget it, your vault cannot be recovered."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">
-            Master password
-          </label>
-          <div className="relative flex items-center">
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="At least 12 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-4 py-2.5 pr-11 rounded-lg bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 transition-all duration-200 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:focus:border-blue-500 dark:focus:ring-blue-500/30"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-              tabIndex={-1}
-            >
-              {showPassword ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </div>
+        <PasswordField
+          id="new-master-password"
+          label="Master password"
+          show={showPassword}
+          onToggle={() => setShowPassword((v) => !v)}
+          placeholder="At least 12 characters"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          required
+        />
 
-        <Input
+        <PasswordField
+          id="confirm-master-password"
           label="Confirm password"
-          type={showPassword ? "text" : "password"}
+          show={showPassword}
           placeholder="Re-enter your password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
+          autoComplete="new-password"
           required
         />
 
@@ -148,7 +134,7 @@ export default function MasterPasswordSetup({ userId, onComplete }: Props) {
           </p>
         </div>
 
-        <Button type="submit" isLoading={loading} fullWidth>
+        <Button type="submit" size="lg" isLoading={loading} fullWidth>
           Create vault
         </Button>
       </form>

@@ -21,60 +21,81 @@ interface Props {
   subtitle?: string;
   children: ReactNode;
   onLogout?: () => void;
+  /** Extra links shown above the author credit. */
+  footerLinks?: ReactNode;
+  /** Side panel: left of the form on desktop, below it on small screens. */
+  aside?: ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, children, onLogout }: Props) {
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  onLogout,
+  footerLinks,
+  aside,
+}: Props) {
   return (
-    <div className="relative min-h-svh overflow-hidden flex flex-col bg-white dark:bg-[#0f0f12] text-[#0e223d] dark:text-[#f5f7fb] px-5 sm:px-10">
-      {/* Same shapes as the login page */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-24 -right-20 size-64 sm:size-96 rounded-full border-[44px] sm:border-[64px] border-[#1f63e4]" />
-        <div className="hidden md:block absolute bottom-24 -left-24 size-64 rounded-full border-[48px] border-[#1b9e75]" />
-        <div className="hidden lg:block absolute right-[12%] bottom-[18%] h-40 w-12 rotate-45 rounded-full bg-[#ee6648]" />
+    <div
+      className={`min-h-svh flex flex-col bg-white dark:bg-[#0f0f12] text-[#0e223d] dark:text-[#f5f7fb] ${aside ? "lg:grid lg:grid-cols-2 lg:grid-rows-[1fr_auto]" : ""}`}
+    >
+      <div className="flex-1 flex flex-col px-5 lg:col-start-2 lg:row-start-1">
+        <header className="h-16 flex items-center justify-end">
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            >
+              <LogOut className="size-4" />
+              Log out
+            </button>
+          )}
+        </header>
+
+        <main className="flex-1 flex flex-col justify-center w-full max-w-sm mx-auto py-8">
+          <div className="text-center">
+            <Image
+              src="/icons/logo-light.png"
+              alt="Keyra"
+              width={136}
+              height={60}
+              priority
+              className="mx-auto h-auto dark:hidden"
+            />
+            <Image
+              src="/icons/logo-dark.png"
+              alt="Keyra"
+              width={136}
+              height={60}
+              priority
+              className="mx-auto h-auto hidden dark:block"
+            />
+            <h1 className="mt-10 text-2xl font-semibold tracking-tight text-balance">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="mt-2 text-base text-slate-500 dark:text-slate-400 text-balance break-words">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <div className="mt-8 space-y-4">{children}</div>
+        </main>
       </div>
 
-      <header className="relative z-10 py-5 flex items-center justify-between">
-        <Image
-          src="/icons/logo-light.png"
-          alt="Keyra"
-          width={120}
-          height={53}
-          priority
-          className="h-auto dark:hidden"
-        />
-        <Image
-          src="/icons/logo-dark.png"
-          alt="Keyra"
-          width={120}
-          height={53}
-          priority
-          className="h-auto hidden dark:block"
-        />
-        {onLogout && (
-          <button
-            type="button"
-            onClick={onLogout}
-            className="flex items-center gap-2 rounded-full bg-white dark:bg-[#0f0f12] px-4 py-2.5 text-sm font-semibold"
-          >
-            <LogOut className="size-4" />
-            Log out
-          </button>
-        )}
-      </header>
+      {aside && (
+        <aside className="lg:col-start-1 lg:row-start-1 lg:row-span-2 flex items-center justify-center bg-[#0e223d] dark:bg-[#0b1628] text-white px-5 py-12">
+          {aside}
+        </aside>
+      )}
 
-      <main className="relative z-10 flex-1 flex flex-col justify-center w-full max-w-md mx-auto py-8">
-        <h1 className="text-4xl sm:text-5xl font-bold tracking-tighter">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mt-3 text-lg text-slate-500 dark:text-slate-400">
-            {subtitle}
-          </p>
+      <footer className="px-5 py-6 lg:col-start-2 lg:row-start-2 text-center text-xs text-slate-500">
+        {footerLinks && (
+          <nav className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+            {footerLinks}
+          </nav>
         )}
-        <div className="mt-8 space-y-4">{children}</div>
-      </main>
-
-      <footer className="relative z-10 py-5 text-center text-xs text-slate-500">
         Design &amp; development by{" "}
         <span className="font-medium text-slate-600 dark:text-slate-300">
           M. Mehadi Hasan

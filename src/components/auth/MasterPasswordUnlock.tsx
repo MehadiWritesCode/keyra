@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Fingerprint } from "lucide-react";
+import { Fingerprint } from "lucide-react";
 import {
   deriveMasterKey,
   importAesKey,
@@ -24,6 +24,7 @@ import { useVaultStore } from "@/store/vaultStore";
 import type { Profile, VaultKeyPayload } from "@/types/vault";
 import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { Button } from "@/components/ui/Button";
+import { PasswordField } from "@/components/auth/PasswordField";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import {
@@ -253,42 +254,19 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="master-password"
-              className="block text-sm font-medium mb-2 text-slate-700 dark:text-slate-300"
-            >
-              Master password
-            </label>
-            <div className="relative flex items-center">
-              <input
-                id="master-password"
-                ref={passwordInputRef}
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your master password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                disabled={isLockedOut}
-                className="w-full px-0 py-2.5 pr-8 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors duration-200 focus:outline-none focus:border-blue-500 disabled:opacity-50"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                className="absolute right-0 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                tabIndex={-1}
-              >
-                {showPassword ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
+          <PasswordField
+            id="master-password"
+            label="Master password"
+            ref={passwordInputRef}
+            show={showPassword}
+            onToggle={() => setShowPassword((v) => !v)}
+            placeholder="Enter your master password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+            disabled={isLockedOut}
+          />
 
           {error && (
             <div
@@ -304,6 +282,7 @@ export default function MasterPasswordUnlock({ profile, onComplete }: Props) {
           <Button
             type="submit"
             variant={biometricAvailable ? "secondary" : "primary"}
+            size="lg"
             isLoading={loading}
             disabled={isLockedOut}
             fullWidth
