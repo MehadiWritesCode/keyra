@@ -39,9 +39,10 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                const theme = localStorage.getItem('theme') || 'system';
-                const isDark = theme === 'dark' ||
-                  (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                const stored = localStorage.getItem('keyra-theme');
+                const isDark = stored
+                  ? stored === 'dark'
+                  : !window.matchMedia('(prefers-color-scheme: light)').matches;
                 if (isDark) document.documentElement.classList.add('dark');
               } catch {}
             `,

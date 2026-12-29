@@ -14,6 +14,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { MoreVertical } from "lucide-react";
 import { MenuSheet } from "./MenuSheet";
 
@@ -28,7 +29,10 @@ export function Header({ onLogout }: Props) {
     <>
       <header className="sticky top-0 z-30 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
         <div className="h-14 sm:h-16 flex items-center gap-3 px-4 sm:px-6 max-w-7xl mx-auto">
-          <a href="/vault" className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/dashboard/vault"
+            className="flex items-center gap-2 shrink-0"
+          >
             <Image
               src="/icons/logo.svg"
               alt="Keyra"
@@ -40,7 +44,7 @@ export function Header({ onLogout }: Props) {
             <span className="font-semibold text-[1.05rem] tracking-[-0.02em] text-slate-900 dark:text-white">
               Keyra
             </span>
-          </a>
+          </Link>
 
           <div className="flex-1" />
 

@@ -66,7 +66,7 @@ export default function GeneratorPage() {
             Password Generator
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Meaningful, memorable passwords — not random gibberish.
+            Memorable word passphrases or random characters.
           </p>
         </div>
 
@@ -127,59 +127,101 @@ export default function GeneratorPage() {
 
         {/* Options — full width rows, no card wrapper */}
         <div className="mt-2">
-          <div className="py-4 border-b border-slate-100 dark:border-slate-800">
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Prefix (optional)
-            </label>
-            <input
-              type="text"
-              value={opts.prefix}
-              onChange={(e) =>
-                setOpts((o) => ({ ...o, prefix: e.target.value }))
-              }
-              placeholder="e.g. Nix"
-              maxLength={16}
-              className="w-full mt-2 py-1 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-base text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
-            />
+          <div className="flex gap-2 py-3">
+            {(["words", "random"] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => setOpts((o) => ({ ...o, mode }))}
+                aria-pressed={opts.mode === mode}
+                className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+                  opts.mode === mode
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {mode === "words" ? "Words" : "Random"}
+              </button>
+            ))}
           </div>
 
-          <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800">
-            <label className="text-sm text-slate-700 dark:text-slate-300">
-              Words
+          {opts.mode === "random" && (
+            <label className="block py-4 border-b border-slate-100 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-300">
+              Length: {opts.length}
+              <input
+                type="range"
+                min={12}
+                max={64}
+                value={opts.length}
+                onChange={(e) =>
+                  setOpts((o) => ({ ...o, length: Number(e.target.value) }))
+                }
+                className="w-full mt-2 accent-blue-600"
+              />
             </label>
-            <select
-              value={opts.wordCount}
-              onChange={(e) =>
-                setOpts((o) => ({ ...o, wordCount: Number(e.target.value) }))
-              }
-              className="bg-transparent text-sm text-slate-900 dark:text-white text-right focus:outline-none"
-            >
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-              <option value={3}>3</option>
-            </select>
-          </div>
+          )}
 
-          <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800">
-            <label className="text-sm text-slate-700 dark:text-slate-300">
-              Separator
-            </label>
-            <select
-              value={opts.separator}
-              onChange={(e) =>
-                setOpts((o) => ({
-                  ...o,
-                  separator: e.target.value as GeneratorOptions["separator"],
-                }))
-              }
-              className="bg-transparent text-sm text-slate-900 dark:text-white text-right focus:outline-none"
-            >
-              <option value="-">Dash (-)</option>
-              <option value="_">Underscore (_)</option>
-              <option value=".">Dot (.)</option>
-              <option value="">None</option>
-            </select>
-          </div>
+          {opts.mode === "words" && (
+            <>
+              <div className="py-4 border-b border-slate-100 dark:border-slate-800">
+                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Prefix (optional)
+                </label>
+                <input
+                  type="text"
+                  value={opts.prefix}
+                  onChange={(e) =>
+                    setOpts((o) => ({ ...o, prefix: e.target.value }))
+                  }
+                  placeholder="e.g. Nix"
+                  maxLength={16}
+                  className="w-full mt-2 py-1 bg-transparent border-0 border-b border-slate-200 dark:border-slate-700 text-base text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800">
+                <label className="text-sm text-slate-700 dark:text-slate-300">
+                  Words
+                </label>
+                <select
+                  value={opts.wordCount}
+                  onChange={(e) =>
+                    setOpts((o) => ({
+                      ...o,
+                      wordCount: Number(e.target.value),
+                    }))
+                  }
+                  className="bg-transparent text-sm text-slate-900 dark:text-white text-right focus:outline-none"
+                >
+                  <option value={3}>3</option>
+                  <option value={4}>4</option>
+                  <option value={5}>5</option>
+                  <option value={6}>6</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800">
+                <label className="text-sm text-slate-700 dark:text-slate-300">
+                  Separator
+                </label>
+                <select
+                  value={opts.separator}
+                  onChange={(e) =>
+                    setOpts((o) => ({
+                      ...o,
+                      separator: e.target
+                        .value as GeneratorOptions["separator"],
+                    }))
+                  }
+                  className="bg-transparent text-sm text-slate-900 dark:text-white text-right focus:outline-none"
+                >
+                  <option value="-">Dash (-)</option>
+                  <option value="_">Underscore (_)</option>
+                  <option value=".">Dot (.)</option>
+                  <option value="">None</option>
+                </select>
+              </div>
+            </>
+          )}
 
           <label className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-300">
             Include numbers
@@ -205,34 +247,41 @@ export default function GeneratorPage() {
             />
           </label>
 
-          <label className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-300">
-            Capitalize words
-            <input
-              type="checkbox"
-              checked={opts.capitalizeWords}
-              onChange={(e) =>
-                setOpts((o) => ({ ...o, capitalizeWords: e.target.checked }))
-              }
-              className="w-4 h-4 accent-blue-600"
-            />
-          </label>
+          {opts.mode === "words" && (
+            <>
+              <label className="flex items-center justify-between py-4 border-b border-slate-100 dark:border-slate-800 text-sm text-slate-700 dark:text-slate-300">
+                Capitalize words
+                <input
+                  type="checkbox"
+                  checked={opts.capitalizeWords}
+                  onChange={(e) =>
+                    setOpts((o) => ({
+                      ...o,
+                      capitalizeWords: e.target.checked,
+                    }))
+                  }
+                  className="w-4 h-4 accent-blue-600"
+                />
+              </label>
 
-          <label className="flex items-center justify-between py-4 text-sm text-slate-700 dark:text-slate-300">
-            <span>
-              Leetspeak prefix
-              <span className="block text-xs text-slate-400 dark:text-slate-500">
-                s→$, a→@, o→0, i→1, e→3
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={opts.leetPrefix}
-              onChange={(e) =>
-                setOpts((o) => ({ ...o, leetPrefix: e.target.checked }))
-              }
-              className="w-4 h-4 accent-blue-600"
-            />
-          </label>
+              <label className="flex items-center justify-between py-4 text-sm text-slate-700 dark:text-slate-300">
+                <span>
+                  Leetspeak prefix
+                  <span className="block text-xs text-slate-400 dark:text-slate-500">
+                    s→$, a→@, o→0, i→1, e→3
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={opts.leetPrefix}
+                  onChange={(e) =>
+                    setOpts((o) => ({ ...o, leetPrefix: e.target.checked }))
+                  }
+                  className="w-4 h-4 accent-blue-600"
+                />
+              </label>
+            </>
+          )}
         </div>
 
         <p className="text-xs text-slate-400 dark:text-slate-500 leading-relaxed mt-6">

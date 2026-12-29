@@ -156,7 +156,8 @@ export default function VaultPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this password? This cannot be undone.")) return;
+    if (!confirm("Move this password to Trash? You can restore it later."))
+      return;
     await deleteItem(id);
   };
 

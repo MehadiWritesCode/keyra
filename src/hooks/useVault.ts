@@ -260,25 +260,48 @@ export function useVault() {
     [fetchItems],
   );
 
-  const permanentlyDeleteItem = useCallback(async (id: string) => {
-    const { error: dbError } = await supabase
-      .from("vault_items")
-      .delete()
-      .eq("id", id);
+  const removeAttachmentFiles = useCallback(async (deleted: VaultItem[]) => {
+    const paths = deleted.flatMap(
+      (item) => item.attachments?.map((a) => a.storagePath) ?? [],
+    );
+    if (paths.length === 0) return;
 
-    if (dbError) throw dbError;
-    setTrashedItems((prev) => prev.filter((i) => i.id !== id));
+    const { error: storageError } = await supabase.storage
+      .from("vault-attachments")
+      .remove(paths);
+
+    if (storageError) console.error("Attachment cleanup failed:", storageError);
   }, []);
+
+  const permanentlyDeleteItem = useCallback(
+    async (id: string) => {
+      const { error: dbError } = await supabase
+        .from("vault_items")
+        .delete()
+        .eq("id", id);
+
+      if (dbError) throw dbError;
+      await removeAttachmentFiles(trashedItems.filter((i) => i.id === id));
+      setTrashedItems((prev) => prev.filter((i) => i.id !== id));
+    },
+    [trashedItems, removeAttachmentFiles],
+  );
 
   const emptyTrash = useCallback(async () => {
+    if (trashedItems.length === 0) return;
+
     const { error: dbError } = await supabase
       .from("vault_items")
       .delete()
-      .not("deleted_at", "is", null);
+      .in(
+        "id",
+        trashedItems.map((i) => i.id),
+      );
 
     if (dbError) throw dbError;
+    await removeAttachmentFiles(trashedItems);
     setTrashedItems([]);
-  }, []);
+  }, [trashedItems, removeAttachmentFiles]);
 
   useEffect(() => {
     fetchItems();
