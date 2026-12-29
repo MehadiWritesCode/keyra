@@ -12,118 +12,126 @@
  * Original Author: Md. Mehadi Hasan
  */
 
-import { useEffect, useRef, useState } from "react";
-import { LockKeyhole, LockKeyholeOpen } from "lucide-react";
+import { useState } from "react";
+import { ChevronsLeftRight } from "lucide-react";
 
-// A made-up entry. Both views are 4 lines of 26 characters, so one can turn
-// into the other in place. The server keeps a whole item as one encrypted
-// block, which is why the sealed view has no field names.
-const WIDTH = 26;
-const block = (lines: string[]) => lines.map((l) => l.padEnd(WIDTH)).join("");
-
-const OPEN = block([
-  "Site      example.com",
-  "Username  you@example.com",
-  "Password  maple-river-42!",
-  "Note      recovery: 8813",
-]);
-const SEALED = block([
-  "q8Zr1mVtK0pXc7Ne4LbYd2sHaJ",
-  "u5TgW9oRfQ3iBnE6vMxC1kPzS8",
-  "yD4hA7jLw0XeG2cFqU9rNt5VbO",
-  "m3KsI6pYz1HdR8aJgT4oWlE0==",
-]);
-
-const views = [
-  { sealed: false, label: "On your device" },
-  { sealed: true, label: "On our server" },
+// Made-up entries. Each one is stored as a single encrypted block.
+const ITEMS = [
+  {
+    site: "example.com",
+    user: "you@example.com",
+    color: "#2563eb",
+    sealed: "q8Zr1mVtK0pXc7Ne4LbYd2sHaJu5TgW9oRfQ",
+  },
+  {
+    site: "mybank.example",
+    user: "savings login",
+    color: "#ee6648",
+    sealed: "3iBnE6vMxC1kPzS8yD4hA7jLw0XeG2cFqU9r",
+  },
+  {
+    site: "Home Wi-Fi",
+    user: "router password",
+    color: "#1b9e75",
+    sealed: "Nt5VbOm3KsI6pYz1HdR8aJg4mT4sQ8vLx2Nc",
+  },
 ];
 
+const ROW =
+  "flex h-[4.5rem] items-center gap-4 rounded-full border px-4 backdrop-blur-2xl backdrop-saturate-150 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_24px_rgb(0_0_0/0.12)]";
+
 export function VaultSealCard() {
-  const [sealed, setSealed] = useState(false);
-  // How many characters, from the start, show the sealed text.
-  const [cursor, setCursor] = useState(0);
-  const touched = useRef(false);
-
-  // Seal once on its own, so the point is visible without any clicking.
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setTimeout(() => {
-      if (!touched.current) setSealed(true);
-    }, 1600);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const target = sealed ? OPEN.length : 0;
-    const instant = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const timer = setInterval(() => {
-      setCursor((c) => {
-        const next = instant
-          ? target
-          : c < target
-            ? Math.min(c + 3, target)
-            : Math.max(c - 3, target);
-        if (next === target) clearInterval(timer);
-        return next;
-      });
-    }, 16);
-    return () => clearInterval(timer);
-  }, [sealed]);
-
-  const text = SEALED.slice(0, cursor) + OPEN.slice(cursor);
-  const Icon = sealed ? LockKeyhole : LockKeyholeOpen;
+  // Position of the divider, in percent from the left.
+  const [split, setSplit] = useState(56);
 
   return (
-    <figure className="w-full max-w-sm">
-      <div className="rounded-3xl bg-white/[0.06] ring-1 ring-white/10 p-5 sm:p-6">
-        <div className="flex items-center gap-3">
-          <span
-            className={`flex size-10 items-center justify-center rounded-full transition-colors duration-500 ${sealed ? "bg-[#1b9e75]" : "bg-[#ee6648]"}`}
-          >
-            <Icon aria-hidden="true" className="size-5 text-white" />
-          </span>
-          <p className="font-semibold">
-            {sealed ? "Sealed before it leaves" : "Readable only to you"}
-          </p>
-        </div>
+    <figure className="w-full max-w-md text-center">
+      <h2 className="text-3xl xl:text-4xl font-semibold tracking-tight text-balance">
+        We store your vault. We can’t read it.
+      </h2>
+      <p className="mt-3 text-base leading-7 text-blue-100">
+        Drag to see what our server sees.
+      </p>
 
-        <pre
-          aria-hidden="true"
-          className={`mt-5 h-24 overflow-hidden font-mono text-[0.8rem] leading-6 transition-colors duration-500 ${sealed ? "text-[#6fd6b4]" : "text-white"}`}
+      <div className="mt-10 flex justify-between px-4 text-sm font-medium">
+        <span>On your device</span>
+        <span className="text-blue-100">On our server</span>
+      </div>
+
+      <div className="relative mt-3 select-none text-left">
+        <ul
+          className="space-y-3"
+          style={{ clipPath: `inset(-1rem ${100 - split}% -1rem -1rem)` }}
         >
-          {[0, 1, 2, 3]
-            .map((i) => text.slice(i * WIDTH, (i + 1) * WIDTH))
-            .join("\n")}
-        </pre>
-        <p className="sr-only">
-          {sealed
-            ? "Our server stores this example entry as unreadable text."
-            : "Example entry: site, username, password and note are readable."}
-        </p>
-
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-full bg-black/30 p-1">
-          {views.map((v) => (
-            <button
-              key={v.label}
-              type="button"
-              aria-pressed={sealed === v.sealed}
-              onClick={() => {
-                touched.current = true;
-                setSealed(v.sealed);
-              }}
-              className={`h-10 rounded-full text-sm font-medium transition-colors ${sealed === v.sealed ? "bg-white text-[#0e223d]" : "text-white/70 hover:text-white"}`}
+          {ITEMS.map((item) => (
+            <li
+              key={item.site}
+              className={`${ROW} border-white/70 bg-white/45 dark:border-white/15 dark:bg-white/[0.08]`}
             >
-              {v.label}
-            </button>
+              <span
+                aria-hidden="true"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white"
+                style={{ backgroundColor: item.color }}
+              >
+                {item.site[0].toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{item.site}</span>
+                <span className="block truncate text-sm text-blue-100">
+                  {item.user}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="pr-2 tracking-widest text-blue-100"
+              >
+                ••••••
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {/* The same rows as the server holds them: no icon, no names. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 space-y-3"
+          style={{ clipPath: `inset(-1rem -1rem -1rem ${split}%)` }}
+        >
+          {ITEMS.map((item) => (
+            <div
+              key={item.site}
+              className={`${ROW} border-white/25 bg-black/25`}
+            >
+              <span className="truncate font-mono text-sm text-blue-100">
+                {item.sealed}
+              </span>
+            </div>
           ))}
         </div>
+
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={split}
+          onChange={(e) => setSplit(Number(e.target.value))}
+          aria-label="Compare your view with the server view"
+          className="peer absolute inset-0 z-10 h-full w-full cursor-ew-resize touch-pan-y opacity-0"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-y-3 w-0.5 -translate-x-1/2 bg-[#8fb4ff]/70 peer-focus-visible:[&>span]:ring-4 peer-focus-visible:[&>span]:ring-blue-300"
+          style={{ left: `${split}%` }}
+        >
+          <span className="absolute left-1/2 top-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#8fb4ff] text-[#0f1d3a] shadow-lg">
+            <ChevronsLeftRight className="size-5" />
+          </span>
+        </div>
       </div>
-      <figcaption className="mt-4 text-center text-xs leading-5 text-white/60">
-        Example entry. Passwords and notes are encrypted on your device. Your
-        sign-in email is not.
+
+      <figcaption className="mt-8 text-xs leading-5 text-blue-100">
+        Encrypted with AES-256 on your device. Example entries. Your sign-in
+        name and email are not encrypted.
       </figcaption>
     </figure>
   );

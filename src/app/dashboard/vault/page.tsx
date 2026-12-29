@@ -27,6 +27,7 @@ import {
   ChevronDown,
   Inbox,
   Paperclip,
+  KeyRound,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Button } from "@/components/ui/Button";
@@ -382,6 +383,10 @@ export default function VaultPage() {
         : "bg-slate-100 dark:bg-slate-800 border-transparent text-slate-500 dark:text-slate-400",
     ].join(" ");
 
+  // Brand-new or emptied vault, as opposed to a search or folder with no hits.
+  const isEmptyVault =
+    !loading && items.length === 0 && !searchQuery && folderFilter === "all";
+
   return (
     <DashboardLayout onLogout={handleLogout}>
       <div className="space-y-4 mt-4 md:mt-0">
@@ -454,7 +459,7 @@ export default function VaultPage() {
             </div>
           )}
 
-          {isMobile ? (
+          {isEmptyVault ? null : isMobile ? (
             !searchOpen && (
               <Button
                 icon={<Plus className="w-[18px] h-[18px]" />}
@@ -773,10 +778,14 @@ export default function VaultPage() {
         {!loading && filteredItems.length === 0 && (
           <div className="text-center py-16 px-4">
             <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto mb-4 flex items-center justify-center">
-              <Search className="w-6 h-6 text-slate-400 dark:text-slate-600" />
+              {isEmptyVault ? (
+                <KeyRound className="w-6 h-6 text-slate-400 dark:text-slate-600" />
+              ) : (
+                <Search className="w-6 h-6 text-slate-400 dark:text-slate-600" />
+              )}
             </div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">
-              No passwords found
+              {isEmptyVault ? "No passwords yet" : "No passwords found"}
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
               {searchQuery

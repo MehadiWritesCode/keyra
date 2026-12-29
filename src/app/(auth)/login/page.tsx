@@ -20,6 +20,9 @@ import { createClient } from "@/lib/supabase/client";
 import { AuthLayout } from "@/components/layouts/AuthLayout";
 import { VaultSealCard } from "@/components/auth/VaultSealCard";
 
+// Shown as a calm notice, not an error: sessions ending is normal.
+const SESSION_ENDED = "Your session ended. Sign in again to continue.";
+
 function LoginForm() {
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
@@ -29,7 +32,7 @@ function LoginForm() {
       return "Sign-in didn’t finish. Please try again.";
     switch (searchParams.get("reason")) {
       case "session-expired":
-        return "Your session ended. Sign in again to continue.";
+        return SESSION_ENDED;
       case "session-check-failed":
         return "We couldn’t check your session. Check your connection, then sign in.";
       default:
@@ -88,8 +91,12 @@ function LoginForm() {
     >
       {error && (
         <p
-          role="alert"
-          className="rounded-xl bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-600 dark:text-red-300"
+          role={error === SESSION_ENDED ? "status" : "alert"}
+          className={`rounded-xl px-4 py-3 text-sm ${
+            error === SESSION_ENDED
+              ? "bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300"
+              : "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300"
+          }`}
         >
           {error}
         </p>

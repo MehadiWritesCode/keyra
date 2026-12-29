@@ -33,6 +33,10 @@ export function AuthRefreshListener() {
     const handleVisibilityChange = async () => {
       if (document.visibilityState !== "visible") return;
 
+      // Only protected pages need a session. Signed-out visitors on
+      // /login, /privacy etc. must not be told their session ended.
+      if (!window.location.pathname.startsWith("/dashboard")) return;
+
       // Avoid overlapping refresh calls (e.g. rapid tab switches),
       // which can race with Supabase's token rotation and invalidate
       // a refresh token that's already in flight.

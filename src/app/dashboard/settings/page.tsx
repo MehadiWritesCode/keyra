@@ -612,6 +612,7 @@ export default function SettingsPage() {
     "changePassword" | "clearVault" | "deleteAccount" | null
   >(null);
   const [exporting, setExporting] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const [importState, setImportState] = useState<
     "idle" | "parsing" | "importing" | "done" | "error"
@@ -740,10 +741,12 @@ export default function SettingsPage() {
             <SettingsGroup>
               <div className="flex items-center gap-3 px-4 py-3.5">
                 <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-sm font-semibold text-blue-700 dark:text-blue-300 shrink-0 overflow-hidden">
-                  {avatarUrl ? (
+                  {avatarUrl && avatarUrl !== failedAvatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={avatarUrl}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedAvatar(avatarUrl)}
                       alt={displayName}
                       className="w-full h-full object-cover"
                     />
